@@ -23,6 +23,19 @@ async function isAdmin(passcode: unknown): Promise<boolean> {
   return v !== null && v !== false && v !== undefined;
 }
 
+// Central key first (API & Connections screen), then the old function secret as a fallback.
+async function cfg(name: string): Promise<string | null> {
+  const url = Deno.env.get("SUPABASE_URL"); const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (url && key) {
+    try {
+      const r = await fetch(`${url}/rest/v1/rpc/hub_get_secret`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_name: "cfg_" + name }) });
+      if (r.ok) { const v = await r.json(); if (typeof v === "string" && v) return v; }
+    } catch { /* fall through */ }
+  }
+  return Deno.env.get(name) || null;
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -30,8 +43,8 @@ Deno.serve(async (req: Request) => {
     const { to, toName, subject, text, passcode } = await req.json();
     if (!(await isAdmin(passcode))) return json({ ok: false, reason: "Unauthorized: admin passcode required." }, 401);
 
-    const apiKey = Deno.env.get("RESEND_API_KEY");
-    const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") || "Gym <onboarding@resend.dev>";
+    const apiKey = (await cfg("RESEND_API_KEY"));
+    const fromEmail = (await cfg("RESEND_FROM_EMAIL")) || "Bhajrang Fitness <onboarding@resend.dev>";
     if (!apiKey) return json({ configured: false, reason: "RESEND_API_KEY not set" });
     if (!to || !subject || !text) return json({ ok: false, reason: "Missing to/subject/text" }, 400);
 

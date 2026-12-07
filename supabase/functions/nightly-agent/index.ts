@@ -59,6 +59,10 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const cfg = async (name: string): Promise<string | null> => {
+    const { data } = await sb.rpc('hub_get_secret', { p_name: 'cfg_' + name });
+    return (typeof data === 'string' && data) || Deno.env.get(name) || null;
+  };
   let body: { trigger?: string; passcode?: string; action?: string } = {};
   try { body = await req.json(); } catch { /* empty body */ }
 
@@ -78,14 +82,15 @@ Deno.serve(async (req) => {
 
   // Integration status (presence of secrets only — never their values).
   if (body.action === 'status') {
-    const has = (k: string) => !!Deno.env.get(k);
+    const has = async (k: string) => !!(await cfg(k));
+    const [wt, wp, rk, rf, ok, oa, tb, tc, gm, gq, an] = await Promise.all(['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'ONESIGNAL_API_KEY', 'ONESIGNAL_APP_ID', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY'].map(has));
     return json({
-      whatsapp: has('WHATSAPP_TOKEN') && has('WHATSAPP_PHONE_NUMBER_ID'),
-      email: has('RESEND_API_KEY'), email_custom_sender: has('RESEND_FROM_EMAIL'),
-      push: has('ONESIGNAL_API_KEY') && has('ONESIGNAL_APP_ID'),
-      telegram: has('TELEGRAM_BOT_TOKEN') && has('TELEGRAM_CHAT_ID'),
-      ai_coach: has('GEMINI_API_KEY') || has('GROQ_API_KEY'), gemini: has('GEMINI_API_KEY'), groq: has('GROQ_API_KEY'),
-      claude_key_saved: !!(has('ANTHROPIC_API_KEY') || (await sb.rpc('agent_get_secret', { p_name: 'anthropic_api_key' })).data),
+      whatsapp: wt && wp,
+      email: rk, email_custom_sender: rf,
+      push: ok && oa,
+      telegram: tb && tc,
+      ai_coach: gm || gq, gemini: gm, groq: gq,
+      claude_key_saved: an || !!(await sb.rpc('agent_get_secret', { p_name: 'anthropic_api_key' })).data,
       auth_grace_on: Deno.env.get('AUTH_GRACE') === 'true',
     });
   }
@@ -96,9 +101,9 @@ Deno.serve(async (req) => {
     return json({ error: 'health check failed' }, 500);
   }
 
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY') || (await sb.rpc('agent_get_secret', { p_name: 'anthropic_api_key' })).data;
+  const apiKey = (await cfg('ANTHROPIC_API_KEY')) || (await sb.rpc('agent_get_secret', { p_name: 'anthropic_api_key' })).data;
   const workspace = Deno.env.get('ANTHROPIC_WORKSPACE_ID') || (await sb.rpc('agent_get_secret', { p_name: 'anthropic_workspace_id' })).data;
-  if (!apiKey && !Deno.env.get('GROQ_API_KEY') && !Deno.env.get('GEMINI_API_KEY')) {
+  if (!apiKey && !(await cfg('GROQ_API_KEY')) && !(await cfg('GEMINI_API_KEY'))) {
     await sb.rpc('agent_save_run', { p_trigger: trigger, p_status: 'needs_key', p_summary: 'The agent has no AI key yet. Add a Claude API key in the AI Night Agent tab.', p_health: health, p_findings: [], p_fixes: [], p_suggestions: [], p_error: null });
     return json({ status: 'needs_key' });
   }
@@ -130,7 +135,7 @@ Deno.serve(async (req) => {
   }
 
   // Fallback: the AI services the coach already uses (Groq, then Gemini), if Claude is unavailable.
-  const groq = Deno.env.get('GROQ_API_KEY');
+  const groq = (await cfg('GROQ_API_KEY'));
   if (!parsed && groq) {
     for (const model of await groqModels(groq)) {
       try {
@@ -144,7 +149,7 @@ Deno.serve(async (req) => {
       } catch (e) { apiError += ` | Groq(${model}): ` + (e instanceof Error ? e.message : String(e)).slice(0, 120); }
     }
   }
-  const gemini = Deno.env.get('GEMINI_API_KEY');
+  const gemini = (await cfg('GEMINI_API_KEY'));
   if (!parsed && gemini) {
     for (const m of await geminiModels(gemini)) {
       try {

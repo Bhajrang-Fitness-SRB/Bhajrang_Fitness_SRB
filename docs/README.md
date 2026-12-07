@@ -18,3 +18,4 @@
 * `ci.yml.example` — optional GitHub check; copy to `.github/workflows/ci.yml`.
 
 **History** (`history/`) — dated audit reports and how the migration history was aligned. Not needed for daily use.
+* [API_CONNECTIONS.md](API_CONNECTIONS.md): paste, test and save every key in one place

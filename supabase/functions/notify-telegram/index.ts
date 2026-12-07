@@ -22,14 +22,27 @@ async function isAdmin(passcode: unknown): Promise<boolean> {
   return v !== null && v !== false && v !== undefined;
 }
 
+// Central key first (API & Connections screen), then the old function secret as a fallback.
+async function cfg(name: string): Promise<string | null> {
+  const url = Deno.env.get('SUPABASE_URL'); const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (url && key) {
+    try {
+      const r = await fetch(`${url}/rest/v1/rpc/hub_get_secret`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_name: 'cfg_' + name }) });
+      if (r.ok) { const v = await r.json(); if (typeof v === 'string' && v) return v; }
+    } catch { /* fall through */ }
+  }
+  return Deno.env.get(name) || null;
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
     const { message, passcode } = await req.json();
     if (!(await isAdmin(passcode))) return json({ ok: false, error: 'Unauthorized: admin passcode required.' }, 401);
 
-    const token = Deno.env.get('TELEGRAM_BOT_TOKEN');
-    const chatId = Deno.env.get('TELEGRAM_CHAT_ID');
+    const token = (await cfg('TELEGRAM_BOT_TOKEN'));
+    const chatId = (await cfg('TELEGRAM_CHAT_ID'));
     if (!token || !chatId) return json({ configured: false, reason: 'Telegram bot token/chat id not set yet.' });
     if (!message) return json({ error: 'Missing message' }, 400);
 

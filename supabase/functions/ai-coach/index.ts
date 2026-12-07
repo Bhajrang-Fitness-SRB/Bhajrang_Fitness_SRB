@@ -113,6 +113,19 @@ async function tryGroq(apiKey: string, prompt: string, errors: string[], deadlin
   return null;
 }
 
+// Central key first (API & Connections screen), then the old function secret as a fallback.
+async function cfg(name: string): Promise<string | null> {
+  const url = Deno.env.get('SUPABASE_URL'); const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (url && key) {
+    try {
+      const r = await fetch(`${url}/rest/v1/rpc/hub_get_secret`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_name: 'cfg_' + name }) });
+      if (r.ok) { const v = await r.json(); if (typeof v === 'string' && v) return v; }
+    } catch { /* fall through */ }
+  }
+  return Deno.env.get(name) || null;
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -121,8 +134,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     if (!(await isAllowed(body))) return json({ error: 'Unauthorized: admin passcode or member login required.' }, 401);
 
-    const geminiKey = Deno.env.get('GEMINI_API_KEY');
-    const groqKey = Deno.env.get('GROQ_API_KEY');
+    const geminiKey = (await cfg('GEMINI_API_KEY'));
+    const groqKey = (await cfg('GROQ_API_KEY'));
     if (!geminiKey && !groqKey) {
       return json({ configured: false, reason: 'No Gemini or Groq API key set yet.' });
     }

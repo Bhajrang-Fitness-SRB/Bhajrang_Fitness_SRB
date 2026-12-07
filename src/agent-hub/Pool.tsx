@@ -24,15 +24,16 @@ function ProviderModal({ initial, passcode, nextPriority, onClose, onSaved, noti
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const central = preset === 'groq' || preset === 'gemini'; // these two keys live only in API & Connections
   const pick = (id: string) => { const x = PRESETS.find(p => p.id === id)!; setPreset(id); setBase(x.base_url); setFilter(x.filter ?? ''); if (!initial && !name.trim()) setName(x.label); };
   const save = async () => {
-    if (!initial && !key.trim()) { notify('Paste the API key.'); return; }
+    if (!initial && !central && !key.trim()) { notify('Paste the API key.'); return; }
     setBusy(true);
     const r = await hub.saveProvider(passcode, {
       id: initial?.id ?? null, slot_name: name.trim() || pr.label, preset, kind: pr.kind, base_url: pr.kind === 'gemini' ? (base || pr.base_url) : base,
       models: models.split(',').map(s => s.trim()).filter(Boolean), model_filter: filter.trim() || null, priority: initial?.priority ?? nextPriority, enabled: initial?.enabled ?? true,
       daily_limit: cap.trim() ? Number(cap) : null,
-    }, key.trim());
+    }, central ? '' : key.trim());
     setBusy(false);
     if (r.error) { notify(r.error); return; }
     notify('Saved. Use “Test” to check it works.'); onSaved(); onClose();
@@ -42,7 +43,9 @@ function ProviderModal({ initial, passcode, nextPriority, onClose, onSaved, noti
     <div className="form-grid">
       <div className="field"><label>Provider</label><select value={preset} onChange={e => pick(e.target.value)}>{PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div>
       <div className="field"><label>Name (to tell accounts apart)</label><input value={name} onChange={e => setName(e.target.value)} placeholder={pr.label} /></div>
-      <div className="field full"><label>API key {initial && '(leave empty to keep the saved one)'}</label><input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder={initial?.has_key ? '•••••• saved' : 'paste key'} /></div>
+      {central
+        ? <div className="field full"><label>API key</label><div className="muted" style={{ fontSize: 12 }}>This key is managed in <b>Villain Vault → API &amp; Connections</b> (one place, tested before saving). Nothing to paste here.</div></div>
+        : <div className="field full"><label>API key {initial && '(leave empty to keep the saved one)'}</label><input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder={initial?.has_key ? '•••••• saved' : 'paste key'} /></div>}
       {pr.kind === 'openai' && <div className="field full"><label>Base URL</label><input value={base} onChange={e => setBase(e.target.value)} placeholder="https://…/v1" /></div>}
       <div className="field"><label>Models (optional, comma separated)</label><input value={models} onChange={e => setModels(e.target.value)} placeholder="empty = pick the best automatically" /></div>
       <div className="field"><label>Daily request cap (optional)</label><input inputMode="numeric" value={cap} onChange={e => setCap(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 200" /></div>

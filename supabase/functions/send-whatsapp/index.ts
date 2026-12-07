@@ -60,6 +60,19 @@ const TEMPLATE_BY_KIND: Record<string, string> = {
   due: Deno.env.get('WHATSAPP_TEMPLATE_DUE') || 'payment_due',
 };
 
+// Central key first (API & Connections screen), then the old function secret as a fallback.
+async function cfg(name: string): Promise<string | null> {
+  const url = Deno.env.get('SUPABASE_URL'); const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (url && key) {
+    try {
+      const r = await fetch(`${url}/rest/v1/rpc/hub_get_secret`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_name: 'cfg_' + name }) });
+      if (r.ok) { const v = await r.json(); if (typeof v === 'string' && v) return v; }
+    } catch { /* fall through */ }
+  }
+  return Deno.env.get(name) || null;
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -67,8 +80,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     if (!(await isAdmin(body.passcode))) return json({ ok: false, error: 'Unauthorized: admin passcode required.' }, 401);
 
-    const token = Deno.env.get('WHATSAPP_TOKEN');
-    const phoneNumberId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
+    const token = (await cfg('WHATSAPP_TOKEN'));
+    const phoneNumberId = (await cfg('WHATSAPP_PHONE_NUMBER_ID'));
     const templateLang = Deno.env.get('WHATSAPP_TEMPLATE_LANG') || 'en_US';
     if (!token || !phoneNumberId) {
       return json({ configured: false, reason: 'WHATSAPP_TOKEN or WHATSAPP_PHONE_NUMBER_ID not set yet.' });

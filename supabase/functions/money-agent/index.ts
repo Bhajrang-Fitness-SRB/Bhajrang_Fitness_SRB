@@ -69,6 +69,10 @@ const str = (x: unknown, n: number) => (typeof x === 'string' ? x.slice(0, n) : 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const cfg = async (name: string): Promise<string | null> => {
+    const { data } = await sb.rpc('hub_get_secret', { p_name: 'cfg_' + name });
+    return (typeof data === 'string' && data) || Deno.env.get(name) || null;
+  };
   let body: { passcode?: string; days?: number } = {};
   try { body = await req.json(); } catch { /* empty */ }
 
@@ -96,7 +100,7 @@ Deno.serve(async (req) => {
   };
   let parsed: Record<string, unknown> | null = null; let engine = ''; let errs = '';
 
-  const claudeKey = Deno.env.get('ANTHROPIC_API_KEY') || (await sb.rpc('agent_get_secret', { p_name: 'anthropic_api_key' })).data;
+  const claudeKey = (await cfg('ANTHROPIC_API_KEY')) || (await sb.rpc('agent_get_secret', { p_name: 'anthropic_api_key' })).data;
   const workspace = Deno.env.get('ANTHROPIC_WORKSPACE_ID') || (await sb.rpc('agent_get_secret', { p_name: 'anthropic_workspace_id' })).data;
   if (claudeKey) {
     try {
@@ -109,7 +113,7 @@ Deno.serve(async (req) => {
       parsed = parseJson((data.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('')); engine = 'claude';
     } catch (e) { errs += 'Claude: ' + (e instanceof Error ? e.message : String(e)).slice(0, 140); }
   }
-  const groq = Deno.env.get('GROQ_API_KEY');
+  const groq = (await cfg('GROQ_API_KEY'));
   if (!parsed && groq) {
     for (const model of await groqModels(groq)) {
       try {
@@ -121,7 +125,7 @@ Deno.serve(async (req) => {
       } catch (e) { errs += ` | Groq(${model}): ` + (e instanceof Error ? e.message : String(e)).slice(0, 100); }
     }
   }
-  const gemini = Deno.env.get('GEMINI_API_KEY');
+  const gemini = (await cfg('GEMINI_API_KEY'));
   if (!parsed && gemini) {
     for (const m of await geminiModels(gemini)) {
       try {
