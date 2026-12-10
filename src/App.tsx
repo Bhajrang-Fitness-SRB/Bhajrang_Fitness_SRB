@@ -26,7 +26,7 @@ import { ApplicationEditModal, ApprovalResultCard, IssueChips, checkApplication,
 import { InstallBanner, InstallHub } from './components/InstallHub';
 import { FinesDesk, MyFines, RuleBookEditor, RuleBookView } from './components/RulesFines';
 
-type Path = '/' | '/warrior' | '/kiosk' | '/villain' | '/join' | '/selling' | '/install';
+type Path = '/' | '/warrior' | '/kiosk' | '/villain' | '/join' | '/selling' | '/install' | '/404';
 type AdminTab = 'overview' | 'attendance' | 'join' | 'approvals' | 'members' | 'reminders' | 'gymqr' | 'retention' | 'referrals' | 'notices' | 'billing' | 'rules' | 'fines' | 'expenses' | 'inventory' | 'ai' | 'diary' | 'flyers' | 'leads' | 'workouts' | 'memberpass';
 const VILLAIN_SESSION_KEY = 'rbf_villain_unlocked';
 const ADMIN_SESSION_KEY = 'rbf_admin_pass';
@@ -48,7 +48,7 @@ async function showLocalNotification(title: string, body: string, fallback: () =
 }
 
 function usePath(): [Path, (p: Path) => void] {
-  const normalize = (raw: string): Path => { const p = raw.replace(/\/+$/, '') || '/'; return p === '/administration' ? '/' : ['/warrior', '/kiosk', '/villain', '/join', '/selling', '/install'].includes(p) ? (p as Path) : '/'; };
+  const normalize = (raw: string): Path => { const p = raw.replace(/\/+$/, '') || '/'; return p === '/administration' ? '/' : ['/', '/warrior', '/kiosk', '/villain', '/join', '/selling', '/install'].includes(p) ? (p as Path) : p === '/index.html' ? '/' : '/404'; };
   const [path, setPath] = useState<Path>(() => normalize(window.location.pathname));
   useEffect(() => { const onPop = () => setPath(normalize(window.location.pathname)); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop); }, []);
   useEffect(() => { if (window.location.pathname === '/administration') window.history.replaceState({}, '', '/'); }, []);
@@ -76,7 +76,12 @@ export default function App() {
     if (link && !link.href.endsWith(`/manifest-${role}.webmanifest`)) link.href = `/manifest-${role}.webmanifest`;
     const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
     if (touch) touch.href = `/brand/apple-touch-${role}.png`;
-    document.title = `Bhajrang ${titles[role]}`;
+    const pageTitles: Partial<Record<Path, string>> = { '/join': 'Join Bhajrang Fitness', '/install': 'Get the apps · Bhajrang Fitness', '/selling': 'Shop · Bhajrang Fitness', '/404': 'Page not found · Bhajrang Fitness' };
+    document.title = pageTitles[path] ?? `Bhajrang ${titles[role]}`;
+    // Only the public Join page should appear in search results; desk, owner, kiosk and member screens stay out.
+    let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.appendChild(robots); }
+    robots.content = path === '/join' ? 'index, follow' : 'noindex, nofollow';
     let meta = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
     if (!meta) { meta = document.createElement('meta'); meta.name = 'apple-mobile-web-app-title'; document.head.appendChild(meta); }
     meta.content = titles[role];
@@ -91,20 +96,35 @@ export default function App() {
     {path === '/join' && <PublicSignup />}
     {path === '/selling' && <Selling onBack={home} notify={notify} />}
     {path === '/install' && <InstallHub notify={notify} />}
+    {path === '/404' && <NotFound />}
     <InstallBanner path={path} />
     {toast && <div className="toast">{toast}</div>}
   </div>;
 }
 
-function Brand() { return <div className="brand"><img src="/brand/logo.png" alt="Bhajrang Fitness" className="brand-logo" /></div>; }
-function Header({ onBack }: { onBack?: () => void }) { return <header className="topbar"><div style={{display:'flex',alignItems:'center',gap:18}}>{onBack && <button className="button ghost" onClick={onBack} style={{padding:'8px 10px'}}><ArrowLeft size={16}/></button>}<Brand /></div><div className="top-actions"><span className="status-dot"><i className="dot"/> SYSTEMS ONLINE</span></div></header>; }
+function Brand({ center }: { center?: boolean }) { return <div className="brand" style={center ? { justifyContent: 'center' } : undefined}><img src="/brand/logo-sm.png" alt="Bhajrang Fitness logo" className="brand-logo" width={66} height={44} /></div>; }
+function NotFound() {
+  return <main className="notfound"><div className="card">
+    <Brand center />
+    <p className="eyebrow" style={{ marginTop: 20 }}>Error 404</p>
+    <h1 className="title">Page not found.</h1>
+    <p className="sub">This link is broken or the page has moved.</p>
+    <div style={{ display: 'grid', gap: 10, marginTop: 22 }}>
+      <a className="button cyan" style={{ justifyContent: 'center' }} href="/warrior"><LogIn size={15} /> Member login</a>
+      <a className="button ghost" style={{ justifyContent: 'center' }} href="/join"><UserPlus size={15} /> Join Bhajrang Fitness</a>
+    </div>
+  </div></main>;
+}
+function Header({ onBack }: { onBack?: () => void }) { return <header className="topbar"><div style={{display:'flex',alignItems:'center',gap:18}}>{onBack && <button className="button ghost" onClick={onBack} style={{padding:'8px 10px',minWidth:44,minHeight:44,justifyContent:'center'}} aria-label="Back"><ArrowLeft size={16}/></button>}<Brand /></div><div className="top-actions"><span className="status-dot"><i className="dot"/> SYSTEMS ONLINE</span></div></header>; }
 
 
 function AdminGate({ notify }: { notify: (m: string) => void }) {
   const [passcode, setPasscode] = useState<string | null>(() => sessionStorage.getItem(ADMIN_SESSION_KEY));
   const [pass, setPass] = useState(''); const [error, setError] = useState(''); const [checking, setChecking] = useState(false);
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); setChecking(true); setError('');
+    e.preventDefault(); setError('');
+    if (!pass.trim()) { setError('Please enter your passcode.'); return; }
+    setChecking(true);
     const { data } = await supabase.rpc('verify_admin_access', { p_passcode: pass });
     setChecking(false);
     if (data) { sessionStorage.setItem(ADMIN_SESSION_KEY, pass); setPasscode(pass); }
@@ -113,13 +133,13 @@ function AdminGate({ notify }: { notify: (m: string) => void }) {
   const lock = () => { sessionStorage.removeItem(ADMIN_SESSION_KEY); setPasscode(null); setPass(''); };
   if (passcode) return <Admin passcode={passcode} onLock={lock} notify={notify} />;
   return <main className="portal-login"><div className="card" style={{ maxWidth: 380, margin: '10vh auto' }}>
-    <Brand />
+    <Brand center />
     <p className="eyebrow" style={{ textAlign: 'center', marginTop: 20 }}>Reception desk</p>
     <h1 className="title" style={{ textAlign: 'center' }}>Staff login.</h1>
     <p className="sub" style={{ textAlign: 'center' }}>Enter your staff or owner passcode to open the desk.</p>
     <form onSubmit={submit} style={{ marginTop: 24 }}>
-      <div className="field"><label>Passcode</label><input autoFocus type="password" inputMode="numeric" value={pass} onChange={e => setPass(e.target.value)} placeholder="••••••" /></div>
-      {error && <p className="error" style={{ fontSize: 12 }}>{error}</p>}
+      <div className="field"><label htmlFor="staff-pass">Passcode</label><input id="staff-pass" autoFocus required type="password" inputMode="numeric" autoComplete="current-password" value={pass} onChange={e => setPass(e.target.value)} placeholder="••••••" aria-invalid={!!error} aria-describedby={error ? 'staff-pass-err' : undefined} /></div>
+      {error && <p id="staff-pass-err" className="error" role="alert" style={{ fontSize: 12 }}>{error}</p>}
       <button className="button primary" style={{ width: '100%', justifyContent: 'center', marginTop: 18 }} disabled={checking}><Lock size={15} /> {checking ? 'Checking...' : 'Unlock desk'}</button>
     </form>
   </div></main>;
@@ -331,14 +351,14 @@ function InstallAppBanner() {
   const { canInstall, installed, isIOS, install } = useInstallPrompt();
   const [showIosHelp, setShowIosHelp] = useState(false);
   if (installed) return null;
-  if (canInstall) return <button className="button primary full" style={{width:'100%',justifyContent:'center',marginBottom:14}} onClick={install}><Download size={15}/> Install Bhajrang Fitness app</button>;
+  if (canInstall) return <button className="button ghost full" style={{width:'100%',justifyContent:'center',margin:'18px 0 16px'}} onClick={install}><Download size={15}/> Install Bhajrang Fitness app</button>;
   if (isIOS) return <>
-    <button className="button ghost full" style={{width:'100%',justifyContent:'center',marginBottom:14}} onClick={()=>setShowIosHelp(true)}><Download size={15}/> Add to Home Screen</button>
+    <button className="button ghost full" style={{width:'100%',justifyContent:'center',margin:'18px 0 16px'}} onClick={()=>setShowIosHelp(true)}><Download size={15}/> Add to Home Screen</button>
     {showIosHelp && <div className="modal-backdrop" onClick={()=>setShowIosHelp(false)}><div className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><p className="eyebrow">Install on iPhone</p><h2 style={{margin:0}}>Add to Home Screen</h2></div><button type="button" className="close" onClick={()=>setShowIosHelp(false)}><X/></button></div><ol style={{paddingLeft:18,lineHeight:2,fontSize:14}}><li>Tap the <b>Share</b> button in Safari's toolbar</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b> — the app icon appears on your home screen</li></ol></div></div>}
   </>;
   return null;
 }
-function Portal({onBack,notify}:{onBack:()=>void;notify:(m:string)=>void}){const [memberId,setMemberId]=useState('');const [passcode,setPasscode]=useState('');const [member,setMember]=useState<Member|null>(null);const [loginError,setLoginError]=useState('');const login=async(e:FormEvent)=>{e.preventDefault();setLoginError('');const {data,error}=await supabase.rpc('verify_member_login',{p_member_id:memberId.trim(),p_passcode:passcode.trim()});const row=Array.isArray(data)?data[0]:data;if(error||!row){setLoginError('Warrior ID or passcode not recognised.');return}setMember(row as Member);};return <><Header onBack={onBack}/>{!member?<main className="portal-login"><div className="card"><p className="eyebrow">Warrior portal</p><h1 className="title">Enter the vault.</h1><p className="sub">Use the ID and secret passcode sent when your membership was approved.</p><InstallAppBanner/><form onSubmit={login} style={{marginTop:6}}><div className="field"><label>Warrior ID</label><input required value={memberId} onChange={e=>setMemberId(e.target.value.toUpperCase())} placeholder="e.g. SRB92900001"/></div><div className="field" style={{marginTop:14}}><label>Secret passcode</label><input required type="password" inputMode="numeric" maxLength={4} value={passcode} onChange={e=>setPasscode(e.target.value)} placeholder="4 digits"/></div>{loginError&&<p className="error" style={{fontSize:12}}>{loginError}</p>}<button className="button cyan" style={{width:'100%',justifyContent:'center',marginTop:20}}><LogIn size={15}/> Unlock my portal</button></form><a href="/join" className="button ghost" style={{width:'100%',justifyContent:'center',marginTop:14}}><UserPlus size={15}/> New here? Join Bhajrang Fitness</a></div></main>:<MemberPortal member={member} passcode={passcode.trim()} onLogout={()=>setMember(null)} notify={notify}/>}</>}
+function Portal({onBack,notify}:{onBack:()=>void;notify:(m:string)=>void}){const [memberId,setMemberId]=useState('');const [passcode,setPasscode]=useState('');const [member,setMember]=useState<Member|null>(null);const [loginError,setLoginError]=useState('');const login=async(e:FormEvent)=>{e.preventDefault();setLoginError('');const {data,error}=await supabase.rpc('verify_member_login',{p_member_id:memberId.trim(),p_passcode:passcode.trim()});const row=Array.isArray(data)?data[0]:data;if(error||!row){setLoginError('Warrior ID or passcode not recognised.');return}setMember(row as Member);};void onBack;return <><Header/>{!member?<main className="portal-login"><div className="card"><p className="eyebrow">Warrior portal</p><h1 className="title">Enter the vault.</h1><p className="sub">Use the ID and secret passcode sent when your membership was approved.</p><InstallAppBanner/><form onSubmit={login} style={{marginTop:6}}><div className="field"><label htmlFor="w-id">Warrior ID</label><input id="w-id" required autoComplete="username" autoCapitalize="characters" spellCheck={false} value={memberId} onChange={e=>setMemberId(e.target.value.toUpperCase())} placeholder="e.g. SRB92900001" aria-invalid={!!loginError} aria-describedby={loginError?'w-err':undefined}/></div><div className="field" style={{marginTop:14}}><label htmlFor="w-pass">Secret passcode</label><input id="w-pass" required type="password" inputMode="numeric" pattern="[0-9]{4}" title="4 digits" autoComplete="current-password" maxLength={4} value={passcode} onChange={e=>setPasscode(e.target.value.replace(/\D/g,''))} placeholder="4 digits" aria-invalid={!!loginError} aria-describedby={loginError?'w-err':undefined}/></div>{loginError&&<p id="w-err" className="error" role="alert" style={{fontSize:12}}>{loginError}</p>}<button className="button cyan" style={{width:'100%',justifyContent:'center',marginTop:20}}><LogIn size={15}/> Unlock my portal</button></form><a href="/join" className="button ghost" style={{width:'100%',justifyContent:'center',marginTop:14}}><UserPlus size={15}/> New here? Join Bhajrang Fitness</a></div></main>:<MemberPortal member={member} passcode={passcode.trim()} onLogout={()=>setMember(null)} notify={notify}/>}</>}
 
 const WATER_START_MIN = 8*60, WATER_END_MIN = 22*60, WATER_STEP_MIN = 30;
 function waterSlots(): string[] {
@@ -551,7 +571,9 @@ function VillainGate({ onBack, notify }: { onBack: () => void; notify: (m: strin
     return () => clearInterval(iv);
   }, [lockedFor]);
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); setChecking(true); setError('');
+    e.preventDefault(); setError('');
+    if (!pass.trim()) { setError('Please enter the passcode.'); return; }
+    setChecking(true);
     const { data } = await supabase.rpc('verify_owner_passcode', { p_passcode: pass });
     if (data === true) { sessionStorage.setItem(VILLAIN_SESSION_KEY, pass); setPasscode(pass); notify('Villain vault unlocked.'); setChecking(false); return; }
     const { data: remaining } = await supabase.rpc('owner_lockout_seconds_remaining');
@@ -562,17 +584,17 @@ function VillainGate({ onBack, notify }: { onBack: () => void; notify: (m: strin
   };
   if (passcode) return <VillainVault onBack={onBack} notify={notify} passcode={passcode} onLock={() => { sessionStorage.removeItem(VILLAIN_SESSION_KEY); setPasscode(null); }} />;
   return <main className="portal-login"><div className="card" style={{maxWidth:380,margin:'8vh auto'}}>
-    <div style={{display:'flex',justifyContent:'center',marginBottom:14}}><img src="/brand/owner-photo.png" alt="" className="villain-photo" /></div>
+    <div style={{display:'flex',justifyContent:'center',marginBottom:14}}><img src="/brand/owner-photo.png" alt="" className="villain-photo" width={64} height={64} /></div>
     <p className="eyebrow" style={{textAlign:'center'}}>Owner only</p>
     <h1 className="title" style={{textAlign:'center'}}>Villain Vault</h1>
     <p className="sub" style={{textAlign:'center'}}>This is your private master control. Enter the passcode.</p>
     <form onSubmit={submit} style={{marginTop:24}}>
-      <div className="field"><label>Passcode</label><input autoFocus type="password" inputMode="numeric" value={pass} onChange={e=>setPass(e.target.value)} placeholder="••••••" disabled={lockedFor>0}/></div>
-      {error && <p className="error" style={{fontSize:12}}>{error}</p>}
+      <div className="field"><label htmlFor="owner-pass">Passcode</label><input id="owner-pass" autoFocus required type="password" inputMode="numeric" autoComplete="current-password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="••••••" disabled={lockedFor>0} aria-invalid={!!error} aria-describedby={error ? 'owner-pass-err' : undefined}/></div>
+      {error && <p id="owner-pass-err" className="error" role="alert" style={{fontSize:12}}>{error}</p>}
       <button className="button primary" style={{width:'100%',justifyContent:'center',marginTop:18}} disabled={checking||lockedFor>0}><Lock size={15}/> {lockedFor>0?`Locked · ${Math.floor(lockedFor/60)}:${String(lockedFor%60).padStart(2,'0')}`:checking?'Checking...':'Unlock vault'}</button>
     </form>
     <button className="button ghost" style={{width:'100%',justifyContent:'center',marginTop:10}} onClick={onBack}><ArrowLeft size={14}/> Back to desk</button>
-    <p className="muted" style={{fontSize:11,marginTop:16,textAlign:'center',lineHeight:1.6}}><ShieldAlert size={12} style={{verticalAlign:'middle',marginRight:4}}/>The passcode is checked on the server (bcrypt-hashed, never stored in this app's code) and locks out for 15 minutes after 5 wrong attempts. Still a single shared secret, not a personal account — keep it private and change it from the Settings tab.</p>
+    <p className="muted" style={{fontSize:11,marginTop:16,textAlign:'center',lineHeight:1.6}}><ShieldAlert size={12} style={{verticalAlign:'middle',marginRight:4}}/>Locks for 15 minutes after 5 wrong attempts. Keep this passcode private; you can change it in Settings.</p>
   </div></main>;
 }
 
@@ -1827,7 +1849,7 @@ function StaffProducts({ auth, products, notify, onRefresh }: { auth: { phone: s
 
 function PublicSignup() {
   const [form, setForm] = useState({
-    name: '', mobile: '', whatsapp: '', email: '', dob: '', gender: 'Male', bloodGroup: '', maritalStatus: '',
+    name: '', mobile: '', whatsapp: '', email: '', dob: '', gender: '', bloodGroup: '', maritalStatus: '',
     fatherName: '', govtId: '', occupation: '', gymExperience: '',
     address: '', city: '', state: '', pin: '',
     heightCm: '', weightKg: '', medicalConditions: '', goal: '',
@@ -1845,6 +1867,7 @@ function PublicSignup() {
     const age = form.dob ? (Date.now() - new Date(form.dob).getTime()) / 31557600000 : 0;
     const problem =
       form.name.trim().length < 2 ? 'Please enter your full name.' :
+      !form.gender ? 'Please select your gender.' :
       !/^[6-9]\d{9}$/.test(mobile) ? 'Enter a valid 10-digit mobile number (without +91 or spaces).' :
       !/^[6-9]\d{9}$/.test(wa) ? 'The WhatsApp number must be a valid 10-digit number.' :
       form.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim()) ? 'Please check your email address.' :
@@ -1880,34 +1903,35 @@ function PublicSignup() {
     <p className="eyebrow" style={{marginTop:20}}>Join Bhajrang Fitness</p>
     <h1 className="title">Start your membership.</h1>
     <p className="sub">No account needed — fill this out and our team will set up your Warrior ID.</p>
+    <p className="muted" style={{fontSize:11,margin:'8px 0 0'}}>Fields marked <span style={{color:'var(--gold)'}}>*</span> are required.</p>
     <form onSubmit={submit} style={{marginTop:22}}>
       <div className="card-title" style={{margin:'0 0 10px'}}>Personal details</div>
       <div className="form-grid">
-        <div className="field" style={{gridColumn:'1 / -1'}}><label>Full name</label><input required value={form.name} onChange={update('name')} placeholder="Your name" /></div>
+        <div className="field" style={{gridColumn:'1 / -1'}}><label>Full name</label><input required autoComplete="name" value={form.name} onChange={update('name')} placeholder="Your name" /></div>
         <div className="field"><label>Father's / Guardian's name</label><input value={form.fatherName} onChange={update('fatherName')} /></div>
-        <div className="field"><label>Date of birth</label><input required type="date" value={form.dob} onChange={update('dob')} /></div>
-        <div className="field"><label>Gender</label><select value={form.gender} onChange={update('gender')}><option>Male</option><option>Female</option><option>Other</option></select></div>
+        <div className="field"><label>Date of birth</label><input required type="date" autoComplete="bday" max={new Date().toISOString().slice(0,10)} value={form.dob} onChange={update('dob')} /></div>
+        <div className="field"><label>Gender</label><select required value={form.gender} onChange={update('gender')}><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div>
         <div className="field"><label>Marital status</label><select value={form.maritalStatus} onChange={update('maritalStatus')}><option value="">Prefer not to say</option><option>Single</option><option>Married</option><option>Other</option></select></div>
-        <div className="field"><label>Mobile</label><input required value={form.mobile} onChange={update('mobile')} placeholder="10-digit number" /></div>
-        <div className="field"><label>WhatsApp (if different)</label><input value={form.whatsapp} onChange={update('whatsapp')} placeholder="Same as mobile if blank" /></div>
-        <div className="field" style={{gridColumn:'1 / -1'}}><label>Email (optional)</label><input type="email" value={form.email} onChange={update('email')} placeholder="you@example.com" /></div>
+        <div className="field"><label>Mobile</label><input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number" value={form.mobile} onChange={update('mobile')} placeholder="10-digit number" /></div>
+        <div className="field"><label>WhatsApp (if different)</label><input type="tel" inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="10-digit Indian mobile number" value={form.whatsapp} onChange={update('whatsapp')} placeholder="Same as mobile if blank" /></div>
+        <div className="field" style={{gridColumn:'1 / -1'}}><label>Email (optional)</label><input type="email" autoComplete="email" value={form.email} onChange={update('email')} placeholder="you@example.com" /></div>
       </div>
       <div className="card-title" style={{margin:'22px 0 10px'}}>Identification</div>
       <div className="form-grid">
         <div className="field"><label>Govt. ID number (Aadhaar/PAN/etc.)</label><input value={form.govtId} onChange={update('govtId')} placeholder="For membership verification" /></div>
-        <div className="field"><label>Occupation / working details</label><input value={form.occupation} onChange={update('occupation')} placeholder="e.g. Software Engineer, Student" /></div>
-        <div className="field" style={{gridColumn:'1 / -1'}}><label>Address</label><input value={form.address} onChange={update('address')} /></div>
-        <div className="field"><label>City</label><input value={form.city} onChange={update('city')} /></div>
-        <div className="field"><label>State</label><input value={form.state} onChange={update('state')} /></div>
-        <div className="field"><label>PIN code</label><input value={form.pin} onChange={update('pin')} /></div>
+        <div className="field"><label>Occupation / working details</label><input autoComplete="organization-title" value={form.occupation} onChange={update('occupation')} placeholder="e.g. Software Engineer, Student" /></div>
+        <div className="field" style={{gridColumn:'1 / -1'}}><label>Address</label><input autoComplete="street-address" value={form.address} onChange={update('address')} /></div>
+        <div className="field"><label>City</label><input autoComplete="address-level2" value={form.city} onChange={update('city')} /></div>
+        <div className="field"><label>State</label><input autoComplete="address-level1" value={form.state} onChange={update('state')} /></div>
+        <div className="field"><label>PIN code</label><input inputMode="numeric" autoComplete="postal-code" maxLength={6} pattern="[0-9]{6}" title="6-digit PIN code" value={form.pin} onChange={update('pin')} /></div>
       </div>
       <div className="card-title" style={{margin:'22px 0 10px'}}>Health & body parameters</div>
       <p className="muted" style={{fontSize:11,marginTop:-6,marginBottom:10}}>This helps our trainers build a safe, personalized program for you.</p>
       <div className="form-grid">
-        <div className="field"><label>Height (cm)</label><input type="number" value={form.heightCm} onChange={update('heightCm')} placeholder="e.g. 170" /></div>
-        <div className="field"><label>Weight (kg)</label><input type="number" value={form.weightKg} onChange={update('weightKg')} placeholder="e.g. 70" /></div>
+        <div className="field"><label>Height (cm)</label><input type="number" inputMode="numeric" min={100} max={250} value={form.heightCm} onChange={update('heightCm')} placeholder="e.g. 170" /></div>
+        <div className="field"><label>Weight (kg)</label><input type="number" inputMode="decimal" min={25} max={250} step="0.1" value={form.weightKg} onChange={update('weightKg')} placeholder="e.g. 70" /></div>
         <div className="field"><label>Blood group</label><select value={form.bloodGroup} onChange={update('bloodGroup')}><option value="">Select</option>{['A+','A-','B+','B-','O+','O-','AB+','AB-'].map(b=><option key={b}>{b}</option>)}</select></div>
-        <div className="field"><label>Prior gym experience (years)</label><input value={form.gymExperience} onChange={update('gymExperience')} placeholder="e.g. 2" /></div>
+        <div className="field"><label>Prior gym experience (years)</label><input inputMode="decimal" value={form.gymExperience} onChange={update('gymExperience')} placeholder="e.g. 2" /></div>
         {bmi && <div className="field" style={{gridColumn:'1 / -1'}}><label>Estimated BMI</label><div className="calc-result" style={{fontSize:22}}>{bmi.toFixed(1)}</div></div>}
         <div className="field full" style={{gridColumn:'1 / -1'}}><label>Any medical conditions, injuries, or issues we should know about?</label><textarea rows={3} value={form.medicalConditions} onChange={update('medicalConditions')} placeholder="e.g. lower back pain, asthma, high BP, recent surgery — or write 'None'" /></div>
         <div className="field full" style={{gridColumn:'1 / -1'}}><label>Primary fitness goal</label><select required value={form.goal} onChange={update('goal')}><option value="">Choose a goal</option><option>Build muscle</option><option>Lose fat</option><option>Improve strength</option><option>General fitness</option><option>Rehabilitation / recovery</option></select></div>
@@ -1916,14 +1940,14 @@ function PublicSignup() {
       <div className="form-grid">
         <PhotoUploadField label="Selfie (required)" hint="Used for your Warrior ID card and reception verification. Compressed automatically, uses very little storage." value={photoUrl} onChange={setPhotoUrl} capture />
       </div>
-      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:18,fontSize:12,color:'#a8b4c4',lineHeight:1.5}}>
-        <input type="checkbox" checked={form.consent} onChange={e=>setForm(f=>({...f,consent:e.target.checked}))} style={{marginTop:3}} />
+      <label className="consent" style={{display:'flex',gap:10,alignItems:'flex-start',marginTop:18,fontSize:12,color:'#a8b4c4',lineHeight:1.5,padding:'10px 0',cursor:'pointer'}}>
+        <input type="checkbox" required checked={form.consent} onChange={e=>setForm(f=>({...f,consent:e.target.checked}))} style={{marginTop:1}} />
         I consent to Bhajrang Fitness collecting and storing this health and personal information to build my training program and for gym records.
       </label>
-      {errorMsg && <p className="error" style={{fontSize:12,marginTop:10}}>{errorMsg}</p>}
+      {errorMsg && <p className="error" role="alert" style={{fontSize:12,marginTop:10}}>{errorMsg}</p>}
       <button className="button primary full" disabled={saving} style={{width:'100%',justifyContent:'center',marginTop:18}}><UserPlus size={15}/> {saving?'Submitting...':'Submit application'}</button>
     </form>
-    <p className="muted" style={{fontSize:11,marginTop:16,textAlign:'center'}}>Already a member? <a href="/warrior" style={{color:'var(--cyan)'}}>Log in to your Warrior portal</a></p>
+    <p className="muted" style={{fontSize:12,marginTop:16,textAlign:'center'}}>Already a member? <a href="/warrior" style={{color:'var(--cyan)',display:'inline-block',padding:'12px 4px'}}>Log in to your Warrior portal</a></p>
   </div></main>;
 }
 

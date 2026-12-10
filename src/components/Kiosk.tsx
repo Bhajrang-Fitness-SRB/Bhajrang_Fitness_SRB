@@ -22,9 +22,9 @@ type Level = 'ok' | 'warn' | 'danger';
 type ScanResult = { found?: boolean; ok?: boolean; message?: string; member_id?: string; name?: string; profile_pic?: string | null; action?: string; expired?: boolean; days_left?: number | null; expiring_soon?: boolean; birthday?: boolean; minutes?: number | null; visits_this_month?: number | null };
 type GateQr = { state: 'loading' } | { state: 'ready'; img: string; radiusFt: number } | { state: 'not_set_up' } | { state: 'unavailable' };
 
-function Seg<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; icon: ReactNode }[] }) {
-  return <div className="kseg" role="tablist">
-    {items.map(i => <button key={i.key} type="button" role="tab" aria-selected={value === i.key} className={value === i.key ? 'on' : ''} onClick={() => onChange(i.key)}>{i.icon}{i.label}</button>)}
+function Seg<T extends string>({ value, onChange, items, locked }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; icon: ReactNode }[]; locked?: boolean }) {
+  return <div className={locked ? 'kseg locked' : 'kseg'} role="tablist" aria-disabled={locked || undefined}>
+    {items.map(i => <button key={i.key} type="button" role="tab" aria-selected={value === i.key} disabled={locked} className={value === i.key ? 'on' : ''} onClick={() => onChange(i.key)}>{i.icon}{i.label}</button>)}
   </div>;
 }
 
@@ -324,10 +324,11 @@ export function Kiosk({ onBack, notify }: { onBack: () => void; notify: (m: stri
   const statusText = approved === null ? 'CONNECTING' : approved ? 'KIOSK READY' : 'AWAITING STAFF APPROVAL';
 
   return <main className="kiosk"><div className="kiosk-inner kwide">
+    <h1 className="sr-only">Bhajrang Fitness check-in kiosk</h1>
     <div className="kiosk-head">
       <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
         <span className="status-dot"><i className="dot" /> {statusText}</span>
-        <button className="button ghost" onClick={() => { stopAll(); onBack(); }}><ArrowLeft size={15} /> Exit</button>
+        <button className="button ghost" style={{ minHeight: 44 }} onClick={() => { stopAll(); onBack(); }}><ArrowLeft size={15} /> Exit</button>
       </div>
       <p className="kicker" style={{ margin: 0 }}>BHAJRANG AI KIOSK // GATE 01</p>
     </div>
@@ -339,7 +340,7 @@ export function Kiosk({ onBack, notify }: { onBack: () => void; notify: (m: stri
       <section className="kpanel" aria-label="Kiosk scanner">
         <p className="kicker">Scan here</p>
         <h2 className="ktitle">Show your pass or face</h2>
-        <Seg value={scanKind} onChange={pickScanKind} items={[
+        <Seg locked={approved !== true} value={scanKind} onChange={pickScanKind} items={[
           { key: 'qr', label: 'QR pass', icon: <QrCode size={17} /> },
           { key: 'face', label: 'Face scan', icon: <ScanFace size={17} /> },
         ]} />
@@ -360,7 +361,7 @@ export function Kiosk({ onBack, notify }: { onBack: () => void; notify: (m: stri
       <section className="kpanel" aria-label="Phone check-in">
         <p className="kicker">Use your phone</p>
         <h2 className="ktitle">{rightView === 'qr' ? 'Scan this with your phone' : 'Type your ID and passcode'}</h2>
-        <Seg value={rightView} onChange={pickRight} items={[
+        <Seg locked={approved !== true} value={rightView} onChange={pickRight} items={[
           { key: 'qr', label: 'Gym QR', icon: <Smartphone size={17} /> },
           { key: 'manual', label: 'ID / Mobile + passcode', icon: <KeyRound size={17} /> },
         ]} />
