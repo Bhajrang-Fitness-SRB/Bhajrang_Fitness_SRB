@@ -10,8 +10,11 @@ import path from 'node:path';
  */
 function brand(env: Record<string, string>): Plugin {
   const clean = (v: string) => v.replace(/["'`\\<>${}]/g, '').trim();
-  const name = clean(env.VITE_GYM_NAME || '');
-  const short = clean(env.VITE_GYM_SHORT_NAME || '') || name;
+  // A name typed in ALL CAPS (e.g. "BHAJRANG FITNESS") is shown as "Bhajrang Fitness" in normal text;
+  // headings that are uppercase in the source still get the uppercase form below.
+  const titleCase = (v: string) => /[a-z]/.test(v) ? v : v.toLowerCase().replace(/(^|[\s\-/&(])(\p{L})/gu, (_m, p: string, c: string) => p + c.toUpperCase());
+  const name = titleCase(clean(env.VITE_GYM_NAME || ''));
+  const short = titleCase(clean(env.VITE_GYM_SHORT_NAME || '')) || name;
   // One pass with a single regex, so text that was already replaced is never replaced again.
   // (Chained .replace() calls turned "Bhajrang Fitness" into "Bhajrang Fitness Fitness" when the
   // gym name itself contains the word "Bhajrang".)
