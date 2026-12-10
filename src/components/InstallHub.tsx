@@ -26,27 +26,34 @@ export function InstallBanner({ path }: { path: string }) {
   const [hidden, setHidden] = useState(() => localStorage.getItem('rbf_install_dismissed_' + path) === '1');
   useEffect(() => { const f = () => force(n => n + 1); window.addEventListener('rbf-install-ready', f); return () => window.removeEventListener('rbf-install-ready', f); }, []);
   useEffect(() => { setHidden(localStorage.getItem('rbf_install_dismissed_' + path) === '1'); }, [path]);
-  if (!TITLES[path] || hidden || isStandalone()) return null;
   const canPrompt = !!deferred; const ios = isIOS();
-  if (!canPrompt && !ios) return null;
+  // /warrior already shows an install button inside its login card.
+  const visible = !!TITLES[path] && path !== '/warrior' && !hidden && !isStandalone() && (canPrompt || ios);
+  useEffect(() => {
+    document.body.classList.toggle('has-install-banner', visible);
+    return () => document.body.classList.remove('has-install-banner');
+  }, [visible]);
+  if (!visible) return null;
   const dismiss = () => { localStorage.setItem('rbf_install_dismissed_' + path, '1'); setHidden(true); };
-  return <div style={{ position: 'fixed', left: 10, right: 10, bottom: 10, zIndex: 60, background: '#101827', border: '1px solid var(--gold)', borderRadius: 14, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, boxShadow: '0 8px 30px #000a' }}>
+  return <div role="region" aria-label="Install app" style={{ position: 'fixed', left: 10, right: 10, bottom: 10, zIndex: 60, background: '#101827', border: '1px solid var(--gold)', borderRadius: 14, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, boxShadow: '0 8px 30px #000a' }}>
     <Smartphone size={20} style={{ color: 'var(--gold)', flexShrink: 0 }} />
     <div style={{ flex: 1, fontSize: 13 }}><b>Install {TITLES[path]}</b><div className="muted" style={{ fontSize: 11 }}>{canPrompt ? 'Add it to your home screen — opens like a normal app.' : 'Tap Share, then “Add to Home Screen”.'}</div></div>
-    {canPrompt && <button className="button primary" style={{ padding: '6px 12px' }} onClick={async () => { await deferred?.prompt(); deferred = null; force(n => n + 1); }}>Install</button>}
-    <button className="button ghost" style={{ padding: '6px 10px' }} onClick={dismiss} aria-label="Dismiss">✕</button>
+    {canPrompt && <button className="button primary" style={{ padding: '6px 14px', minHeight: 44 }} onClick={async () => { await deferred?.prompt(); deferred = null; force(n => n + 1); }}>Install</button>}
+    <button className="button ghost" style={{ padding: '6px 12px', minHeight: 44, minWidth: 44 }} onClick={dismiss} aria-label="Dismiss install prompt">✕</button>
   </div>;
 }
 
 /** /install — one page to share: pick an app, scan the QR or send the link. */
 export function InstallHub({ notify }: { notify: (m: string) => void }) {
   const origin = window.location.origin;
+  const isStaff = !!(sessionStorage.getItem('rbf_admin_pass') || Object.keys(sessionStorage).some(k => k.startsWith('rbf_villain')));
+  const apps = isStaff ? APPS : APPS.filter(a => a.key === 'warrior');
   const copy = async (url: string) => { try { await navigator.clipboard.writeText(url); notify('Link copied.'); } catch { notify(url); } };
   return <main style={{ maxWidth: 980, margin: '0 auto', padding: '28px 16px 60px' }}>
     <p className="eyebrow">Bhajrang Fitness</p><h1 className="title">Get the apps</h1>
     <p className="sub">Open the link on a phone or tablet and tap <b>Install</b> (Android / Chrome) or <b>Share → Add to Home Screen</b> (iPhone / Safari). Each app gets its own icon.</p>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 16, marginTop: 20 }}>
-      {APPS.map(a => { const url = origin + a.path; const msg = `Install the Bhajrang Fitness ${a.title}: ${url}`; return <div key={a.key} className="card" style={{ textAlign: 'center' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 16, marginTop: 20, ...(apps.length === 1 ? { maxWidth: 360, marginInline: 'auto' } : {}) }}>
+      {apps.map(a => { const url = origin + a.path; const msg = `Install the Bhajrang Fitness ${a.title}: ${url}`; return <div key={a.key} className="card" style={{ textAlign: 'center' }}>
         <img src={`/brand/icon-${a.key}-192.png`} alt="" width={84} height={84} style={{ borderRadius: 20 }} />
         <h3 style={{ margin: '10px 0 2px' }}>{a.title}</h3><div style={{ color: 'var(--gold)', fontSize: 12, fontWeight: 600 }}>{a.who}</div>
         <p className="muted" style={{ fontSize: 12, minHeight: 34 }}>{a.note}</p>
@@ -57,5 +64,6 @@ export function InstallHub({ notify }: { notify: (m: string) => void }) {
           <button className="button ghost" style={{ justifyContent: 'center' }} onClick={() => void copy(url)}><Copy size={14} /> Copy link</button>
         </div></div>; })}
     </div>
+    {!isStaff && <p className="muted" style={{ fontSize: 12, marginTop: 18, textAlign: 'center' }}>Staff: log in at the desk first to see the Staff, Admin and Kiosk apps here.</p>}
   </main>;
 }

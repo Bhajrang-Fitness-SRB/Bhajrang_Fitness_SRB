@@ -12,8 +12,15 @@ function brand(env: Record<string, string>): Plugin {
   const clean = (v: string) => v.replace(/["'`\\<>${}]/g, '').trim();
   const name = clean(env.VITE_GYM_NAME || '');
   const short = clean(env.VITE_GYM_SHORT_NAME || '') || name;
+  // One pass with a single regex, so text that was already replaced is never replaced again.
+  // (Chained .replace() calls turned "Bhajrang Fitness" into "Bhajrang Fitness Fitness" when the
+  // gym name itself contains the word "Bhajrang".)
+  const table: Record<string, string> = {
+    'BHAJRANG FITNESS': name.toUpperCase(), 'Bhajrang Fitness': name, 'SRB Bhajrang': name,
+    BHAJRANG: short.toUpperCase(), Bhajrang: short,
+  };
   const swap = (t: string) => name
-    ? t.replace(/BHAJRANG FITNESS/g, name.toUpperCase()).replace(/Bhajrang Fitness/g, name).replace(/SRB Bhajrang/g, name).replace(/\bBHAJRANG\b/g, short.toUpperCase()).replace(/\bBhajrang\b/g, short)
+    ? t.replace(/BHAJRANG FITNESS|Bhajrang Fitness|SRB Bhajrang|\bBHAJRANG\b|\bBhajrang\b/g, (m) => table[m] ?? m)
     : t;
   return {
     name: 'rbf-brand',

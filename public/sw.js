@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-app-v5';
+const CACHE_NAME = 'gym-app-v6';
 const APP_SHELL = ['/manifest.webmanifest', '/brand/icon-192.png', '/brand/icon-512.png'];
 
 self.addEventListener('install', (event) => {

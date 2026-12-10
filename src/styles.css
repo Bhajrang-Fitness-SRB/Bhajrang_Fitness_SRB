@@ -30,3 +30,33 @@
 .kresult.danger{color:var(--red);border-color:#70323b;background:#2b161d}
 @media(max-width:900px){.kdual{grid-template-columns:1fr}.kframe{max-height:40vh}}
 @media(max-width:580px){.kpanel{padding:18px 14px}.ktitle{font-size:20px}.kresult{font-size:16px}}
+
+/* ===== UX audit fixes ===== */
+/* Keep child margins inside the app container. Without this, the login card's top margin
+   "collapsed" through .app/#root/body, pushing <body> (and its gradient) 100px down: a ghost
+   panel on the right, an empty band on top and a needless scrollbar. */
+html{background:#080b12}
+.app{display:flow-root}
+.portal-login{margin:clamp(24px,8vh,100px) auto;padding:0 12px}
+@media(max-width:580px){.portal-login{margin:16px auto;padding:0 10px}.portal-login>.card{margin-top:8px!important;margin-bottom:24px!important}}
+/* Room for the fixed "Install app" bar so it never covers page content */
+body.has-install-banner .app{padding-bottom:96px}
+/* Screen-reader-only text */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* Disabled controls must look disabled */
+.button:disabled,.button[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none}
+.button:disabled:hover{border-color:var(--line);transform:none}
+.kseg.locked button{cursor:not-allowed;opacity:.5}
+.kseg.locked button.on{opacity:.6}
+/* Mark required fields automatically */
+.field:has(:required)>label::after{content:" *";color:var(--gold)}
+/* Visible keyboard focus */
+.button:focus-visible,a:focus-visible,.kseg button:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+/* Bigger tap target for checkboxes */
+.consent input[type=checkbox]{width:20px;height:20px;flex-shrink:0;accent-color:var(--gold)}
+/* Kiosk: keep both panels side by side on portrait tablets; compact header on phones */
+@media(max-width:900px){.kdual{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.kdual{grid-template-columns:1fr}}
+@media(max-width:580px){.kiosk-head{flex-wrap:wrap;gap:10px}.kiosk-head .status-dot{font-size:11px;white-space:nowrap}.kiosk-head .kicker{font-size:10px;letter-spacing:.12em;width:100%;order:3}}
+/* 404 page */
+.notfound{max-width:440px;margin:clamp(24px,12vh,140px) auto;padding:0 16px;text-align:center}

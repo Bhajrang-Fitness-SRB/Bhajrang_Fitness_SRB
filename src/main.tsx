@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
 import { isConfigured, supabase } from './lib/supabase';
+import { startA11yWatcher } from './lib/a11y';
 
 // Report browser errors (max 5 per visit) so the nightly agent can spot recurring bugs.
 let reported = 0;
@@ -46,6 +47,7 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
+startA11yWatcher();
 createRoot(document.getElementById('root')!).render(<StrictMode>{isConfigured ? <Guard><App /></Guard> : <SetupNeeded />}</StrictMode>);
 
 if ('serviceWorker' in navigator) {
