@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ad Studio Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Archivo+Black&family=Noto+Sans+Devanagari:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9edf0;--ink:#14181c;--mut:#5b6670;--acc:#ff7a00;--line:#cfd6dc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif}
+header{padding:20px 20px 4px;max-width:1240px;margin:auto}h1{font:26px "Archivo Black",sans-serif;margin:0}header p{margin:2px 0 0;color:var(--mut)}
+main{display:grid;grid-template-columns:390px 1fr;gap:16px;max-width:1240px;margin:auto;padding:12px 20px 40px}
+@media(max-width:880px){main{grid-template-columns:1fr}}
+section,details{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:700}label{display:block;font-weight:700;margin:10px 0 3px;font-size:13px}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+textarea{min-height:76px;resize:vertical}input[type=color]{padding:2px;height:38px}input[type=range]{padding:0}
+button{font:700 14px Archivo,sans-serif;border:0;border-radius:6px;padding:11px 14px;cursor:pointer;background:var(--ink);color:#fff}
+button.go{background:var(--acc);color:#111;width:100%;margin-top:14px;font-size:16px}button.alt{background:#eef1f3;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+canvas{width:100%;height:auto;border-radius:8px;background:#d8dee3;display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1 1 auto}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#st{margin:0 0 8px;font-weight:700;min-height:22px}#st.err{color:#b3261e}.brief{font-size:14px;color:var(--mut);white-space:pre-wrap;margin-top:10px}.note{font-size:13px;color:var(--mut)}
+.chk{display:flex;gap:8px;align-items:center;font-weight:700;margin-top:10px}.chk input{width:auto}
+</style></head><body>
+<header><h1>Ad Studio Agent</h1><p>Give a subject and a job. The agent researches, designs, creates the artwork and exports 4K. Free Gemini key only.</p></header>
+<main><div>
+<details id="setup" open><summary>Setup</summary>
+<label for="key">Gemini API key (free: aistudio.google.com/apikey)</label><input id="key" type="password" autocomplete="off">
+<label for="name">Business name</label><input id="name" value="Bhajrang Fitness SRB">
+<label for="biz">What the business is</label><input id="biz" value="Gym and fitness centre">
+<label for="phone">Phone / address on every ad</label><input id="phone">
+<label for="accent">Brand colour</label><input id="accent" type="color" value="#ff7a00">
+<div class="g2"><div><label for="tmodel">Planner model</label><input id="tmodel" value="gemini-2.5-flash"></div><div><label for="model">Image model</label><input id="model" value="gemini-2.5-flash-image"></div></div>
+</details>
+<details><summary>Brand kit (saved, added to every ad)</summary>
+<label for="logo">Logo</label><input id="logo" type="file" accept="image/*">
+<label for="photo">Creator / owner photo (PNG with clear background works best)</label><input id="photo" type="file" accept="image/*">
+<div class="g2"><div><label for="lpos">Logo corner</label><select id="lpos"><option value="left">Top left</option><option value="right">Top right</option></select></div><div><label for="ppos">Creator photo</label><select id="ppos"><option value="right">Bottom right</option><option value="left">Bottom left</option><option value="none">Do not add</option></select></div></div>
+<div class="row"><button class="alt" id="exp">Back up kit</button><button class="alt" id="imp">Restore kit</button></div><input id="impf" type="file" accept=".json" hidden>
+<p class="note">Kept in this browser. Use Back up kit to move it to another device.</p>
+</details>
+<section>
+<label for="fmt" style="margin-top:0">What to make</label>
+<select id="fmt"><option value="banner">Banner (16:9)</option><option value="flyer">Flyer (3:4)</option><option value="promo">Promotion card (1:1)</option><option value="offer">Offer card (1:1)</option><option value="post">Social post (4:5)</option><option value="story">Story / Reel cover (9:16)</option><option value="wide">Website header (21:9)</option></select>
+<label for="subj">Subject</label><input id="subj" placeholder="e.g. New Year membership offer">
+<label for="task">What to do</label><textarea id="task" placeholder="e.g. 30% off on 3-month plan, free trial week, ends 31 January"></textarea>
+<label for="person">Person photo (optional, face stays original)</label><input id="person" type="file" accept="image/*">
+<div class="g2"><div><label for="lang">Language</label><select id="lang"><option>English</option><option>Hindi (Devanagari)</option><option>Hinglish (Hindi in English letters)</option></select></div>
+<div><label for="fx">Headline style</label><select id="fx"><option value="auto">Auto</option><option value="emboss">3D embossed</option><option value="flat">Bold flat</option><option value="outline">Outline</option></select></div>
+<div><label for="bgs">Background</label><select id="bgs"><option value="auto">Auto</option><option>gym interior</option><option>dark smoke and sparks</option><option>neon city night</option><option>gold luxury</option><option>sunrise outdoor</option><option>festival celebration</option><option>clean minimal studio</option></select></div>
+<div><label for="pal">Colours</label><select id="pal"><option value="auto">Auto</option><option>brand colour</option><option>gold and black</option><option>neon blue and pink</option><option>fire red and orange</option><option>ice blue and white</option></select></div>
+<div><label for="lit">Light effect</label><select id="lit"><option value="glow">Glow</option><option value="spot">Spotlight</option><option value="none">None</option></select></div></div>
+<label class="chk"><input type="checkbox" id="rs" checked> Research trends first (uses free search quota)</label>
+<button class="go" id="go">Create ad</button>
+</section></div>
+<div><section><p id="st"></p><canvas id="cv" width="1600" height="900"></canvas>
+<div class="row"><button id="dl" class="alt" disabled>Download 4K PNG</button><button id="vid" class="alt" disabled>Animated video</button><button id="again" class="alt" disabled>Another concept</button><button id="cap" class="alt" disabled>Copy caption</button></div>
+<div class="g2"><div><label for="br">Brightness</label><input id="br" type="range" min="60" max="140" value="100"></div><div><label for="ct">Contrast</label><input id="ct" type="range" min="60" max="140" value="105"></div><div><label for="sa">Colour</label><input id="sa" type="range" min="50" max="160" value="110"></div><div><label for="hz">Headline size</label><input id="hz" type="range" min="60" max="130" value="100"></div></div>
+<label for="fb">Ask the agent to change something</label><div class="row" style="margin-top:0"><input id="fb" placeholder="e.g. darker background, shorter headline" style="flex:3"><button id="fix" class="alt" disabled>Apply</button></div>
+<div class="brief" id="brief"></div></section></div></main>
+<script>
+const $=id=>document.getElementById(id),API='https://generativelanguage.googleapis.com/v1beta/models/',mk=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+const F={banner:['Banner','16:9',3840,2160],flyer:['Flyer','3:4',2880,3840],promo:['Promotion card','1:1',3840,3840],offer:['Offer card (discount focus)','1:1',3840,3840],post:['Social media post','4:5',3072,3840],story:['Story cover','9:16',2160,3840],wide:['Website header banner','21:9',3840,1646]};
+const keep=['key','name','biz','phone','accent','tmodel','model','lang','lpos','ppos'];let kit={},imgs={},P=null,pb64=null,last=null,brief=null;
+try{const s=JSON.parse(localStorage.getItem('adstudio')||'{}');keep.forEach(k=>{if(s[k])$(k).value=s[k]});kit=JSON.parse(localStorage.getItem('adkit')||'{}')}catch(e){}
+const st=(t,e)=>{$('st').textContent=t;$('st').className=e?'err':''};
+keep.forEach(k=>$(k).addEventListener('change',()=>{try{const s={};keep.forEach(j=>s[j]=$(j).value);localStorage.setItem('adstudio',JSON.stringify(s))}catch(e){}}));
+const ld=k=>{if(kit[k]){const i=new Image();i.onload=()=>imgs[k]=i;i.src=kit[k]}};['logo','photo'].forEach(ld);
+const saveKit=()=>{try{localStorage.setItem('adkit',JSON.stringify(kit))}catch(e){st('Storage full. Use a smaller image.',1)}};
+const small=(f,cb)=>{const i=new Image();i.onload=()=>{const s=Math.min(1,700/Math.max(i.width,i.height)),c=mk(i.width*s,i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};i.src=URL.createObjectURL(f)};
+['logo','photo'].forEach(k=>$(k).onchange=e=>e.target.files[0]&&small(e.target.files[0],d=>{kit[k]=d;ld(k);saveKit();st('Saved to brand kit.')}));
+$('person').onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{P=i;const s=Math.min(1,768/Math.max(i.width,i.height)),c=mk(i.width*s,i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);pb64=c.toDataURL('image/jpeg',.85).split(',')[1]};i.src=URL.createObjectURL(f)};
+const dlBlob=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()};
+$('exp').onclick=()=>dlBlob(new Blob([JSON.stringify({kit,s:JSON.parse(localStorage.getItem('adstudio')||'{}')})]),'brand-kit.json');
+$('imp').onclick=()=>$('impf').click();
+$('impf').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());kit=j.kit||{};localStorage.setItem('adkit',JSON.stringify(kit));localStorage.setItem('adstudio',JSON.stringify(j.s||{}));['logo','photo'].forEach(ld);st('Kit restored. Reload to see saved fields.')}catch(x){st('That file is not a valid kit backup.',1)}};
+async function gem(model,body){const r=await fetch(API+model+':generateContent?key='+encodeURIComponent($('key').value.trim()),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||('Error '+r.status));return j}
+async function plan(fb){
+ const f=F[$('fmt').value],rs=$('rs').checked;
+ const sys='You are a world-class advertising creative director, art director and photo editor for a local business. First work out the real goal, audience and best tone from the short request, then fill every detail yourself. '+(rs?'Use Google Search to study current trends, upcoming festivals or seasons and winning ad styles for this business type; use only ideas, never copy anyone\'s text or images. ':'')+'Return ONLY JSON with keys: headline (max 6 punchy words), subline (max 14 words), offer (short badge like "30% OFF" or ""), cta (max 4 words), layout ("left" or "center"), fontStyle ("emboss","flat" or "outline"), accent (hex colour), accent2 (hex lighter colour), photoType (if a person photo is attached: "bodybuilder","smile","model","tourist" or "other", else "none"), imagePrompt (detailed English prompt for a stunning commercial background: setting, lighting, lens, colours, mood; NO text, letters, logos'+(P?' and NO people; leave the '+(f[2]>f[3]*1.2?'right half':'lower two thirds')+' open for the attached person':'')+'), caption (social caption with emojis), hashtags (array of 8). Customer-facing text must be in '+$('lang').value+'. Be specific, emotional, persuasive, never generic.';
+ let u=`Today: ${new Date().toDateString()}. Business: ${$('name').value} (${$('biz').value}). Brand colour: ${$('accent').value}. Format: ${f[0]}. Subject: ${$('subj').value}. Details: ${$('task').value}. Background style: ${$('bgs').value}. Colours: ${$('pal').value}. Headline style: ${$('fx').value}. Light: ${$('lit').value}.`+(fb?` Revision request: ${fb}. Previous concept: ${JSON.stringify(brief)}`:'');
+ const parts=[{text:u}];if(P)parts.push({inlineData:{mimeType:'image/jpeg',data:pb64}});
+ const body={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts}]};
+ if(rs)body.tools=[{google_search:{}}];else body.generationConfig={responseMimeType:'application/json'};
+ const j=await gem($('tmodel').value,body),t=j.candidates[0].content.parts.map(p=>p.text||'').join('');
+ return JSON.parse(t.match(/\{[\s\S]*\}/)[0]);
+}
+async function art(b){
+ const f=F[$('fmt').value],land=f[2]/f[3]>1.2;
+ const p=b.imagePrompt+'. Professional advertising artwork, ultra detailed, sharp focus, rich colour, high resolution. Absolutely no text, letters, numbers, watermarks or logos.'+(P?' No people.':'')+` Keep the ${land?(P?'right half':'left half'):'lower third'} calmer as negative space.`;
+ const j=await gem($('model').value,{contents:[{parts:[{text:p}]}],generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:f[1]}}});
+ const part=(j.candidates?.[0]?.content?.parts||[]).find(x=>x.inlineData);if(!part)throw new Error('The image model returned no picture. Try rewording the task.');
+ return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='data:'+part.inlineData.mimeType+';base64,'+part.inlineData.data});
+}
+const wrap=(x,t,m)=>{const o=[];let l='';for(const w of t.split(/\s+/)){const n=l?l+' '+w:w;if(x.measureText(n).width>m&&l){o.push(l);l=w}else l=n}if(l)o.push(l);return o};
+const TR={bodybuilder:'contrast(1.22) saturate(1.1) brightness(1.02)',smile:'contrast(1.08) saturate(1.15) brightness(1.08)',model:'contrast(1.06) saturate(1.08) brightness(1.07)',tourist:'contrast(1.1) saturate(1.2) brightness(1.06)'};
+function head(x,L,ax,y,hs,fx,a1,a2){x.font=`900 ${hs}px "Archivo Black","Noto Sans Devanagari",sans-serif`;x.lineJoin='round';L.forEach((l,i)=>{const yy=y+i*hs*1.08;
+ if(fx==='emboss'){const d=Math.round(hs*.07);for(let k=d;k>0;k--){x.fillStyle=`rgba(0,0,0,${.92-k/d*.3})`;x.fillText(l,ax+k,yy+k)}const g=x.createLinearGradient(0,yy,0,yy+hs);g.addColorStop(0,'#fff');g.addColorStop(.5,a2);g.addColorStop(1,a1);x.fillStyle=g;x.fillText(l,ax,yy);x.lineWidth=hs*.012;x.strokeStyle='rgba(255,255,255,.65)';x.strokeText(l,ax,yy)}
+ else if(fx==='outline'){x.lineWidth=hs*.045;x.strokeStyle=a1;x.strokeText(l,ax,yy);x.fillStyle='#fff';x.fillText(l,ax,yy)}
+ else{x.fillStyle='#fff';x.fillText(l,ax,yy)}})}
+async function draw(img,b){
+ await Promise.all(['900 40px "Archivo Black"','700 40px Archivo','600 40px Archivo','800 40px "Noto Sans Devanagari"','600 40px "Noto Sans Devanagari"'].map(s=>document.fonts.load(s,'Aअ')));
+ const f=F[$('fmt').value],W=f[2],H=f[3],c=$('cv');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingQuality='high';
+ x.filter=`brightness(${$('br').value}%) contrast(${$('ct').value}%) saturate(${$('sa').value}%)`;
+ const s=Math.max(W/img.width,H/img.height),dw=img.width*s,dh=img.height*s;x.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);x.filter='none';
+ const u=Math.min(W,H)/1000,pad=70*u,land=W/H>1.2,hexOk=h=>/^#[0-9a-f]{6}$/i.test(h||''),a1=hexOk(b.accent)?b.accent:$('accent').value,a2=hexOk(b.accent2)?b.accent2:'#ffd9a8',ctr=!land&&b.layout==='center'&&!P;
+ let g=land?x.createLinearGradient(0,0,W*.75,0):(P?x.createLinearGradient(0,0,0,H*.6):x.createLinearGradient(0,H,0,H*.2));g.addColorStop(0,'rgba(0,0,0,.85)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+ if(P){const bx=land?W*.5:0,by=land?0:H*.3,bw=land?W*.5:W,bh=land?H:H*.7,o=mk(bw,bh),q=o.getContext('2d'),k=Math.max(bw/P.width,bh/P.height);q.filter=TR[b.photoType]||'contrast(1.08) saturate(1.1)';q.drawImage(P,(bw-P.width*k)/2,0,P.width*k,P.height*k);q.filter='none';q.globalCompositeOperation='destination-in';const m=land?q.createLinearGradient(0,0,bw*.35,0):q.createLinearGradient(0,0,0,bh*.3);m.addColorStop(0,'rgba(0,0,0,0)');m.addColorStop(1,'#000');q.fillStyle=m;q.fillRect(0,0,bw,bh);x.drawImage(o,bx,by)}
+ const lt=$('lit').value;if(lt!=='none'){x.globalCompositeOperation='screen';const cx=land?W*.7:W*.5,cy=land?H*.35:H*.4,r=W*.55,lg=x.createRadialGradient(cx,cy,0,cx,cy,r);lg.addColorStop(0,lt==='spot'?'rgba(255,255,255,.35)':a1+'66');lg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=lg;x.fillRect(0,0,W,H);x.globalCompositeOperation='source-over'}
+ g=x.createLinearGradient(0,0,0,H*.2);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,H*.2);
+ const FF='"Archivo","Noto Sans Devanagari",sans-serif',L=imgs.logo,lr=$('lpos').value==='right';
+ x.textBaseline='top';x.fillStyle='#fff';
+ if(L){const h=100*u,w=L.width*h/L.height;x.drawImage(L,lr?W-pad-w:pad,pad,w,h)}else{x.font=`700 ${44*u}px ${FF}`;x.textAlign=lr?'right':'left';x.fillText($('name').value,lr?W-pad:pad,pad)}
+ if(imgs.photo&&$('ppos').value!=='none'){const I=imgs.photo,h=(land?.42:.26)*H,w=I.width*h/I.height,pr=$('ppos').value==='right';x.drawImage(I,pr?W-pad/2-w:pad/2,H-h-pad*.4,w,h)}
+ x.textAlign='left';
+ const maxW=land?W*.5:W-2*pad,ax=ctr?W/2:pad,gap=34*u,fx=$('fx').value==='auto'?(b.fontStyle||'emboss'):$('fx').value;
+ let hs=132*u*$('hz').value/100,hl;for(;;){x.font=`900 ${hs}px "Archivo Black","Noto Sans Devanagari",sans-serif`;hl=wrap(x,(b.headline||'').toUpperCase(),maxW);if(hl.length<=3||hs<50*u)break;hs*=.92}
+ const ss=44*u;x.font=`600 ${ss}px ${FF}`;const sl=wrap(x,b.subline||'',maxW);
+ const os=52*u;x.font=`700 ${os}px ${FF}`;const ow=b.offer?x.measureText(b.offer).width+70*u:0,oh=os*1.8;
+ const cs=42*u;x.font=`700 ${cs}px ${FF}`;const cw=b.cta?x.measureText(b.cta).width+90*u:0,ch=cs*2;
+ const hh=hl.length*hs*1.08,sh=sl.length*ss*1.35,total=(b.offer?oh+gap:0)+hh+gap+sh+(b.cta?gap+ch:0),fs=32*u,ft=$('phone').value;
+ let y=land?(H-total)/2:(P?pad+140*u:H-pad-(ft?fs*2.4:0)-total);
+ const px=w=>ctr?ax-w/2:ax,rr=(X,Y,w,h,col)=>{x.fillStyle=col;x.beginPath();x.roundRect(X,Y,w,h,h/2);x.fill()};
+ if(b.offer){rr(px(ow),y,ow,oh,a1);x.fillStyle='#111';x.font=`700 ${os}px ${FF}`;x.textAlign='left';x.fillText(b.offer,px(ow)+35*u,y+(oh-os)/2*.9);y+=oh+gap}
+ x.textAlign=ctr?'center':'left';head(x,hl,ax,y,hs,fx,a1,a2);y+=hh+gap;
+ x.font=`600 ${ss}px ${FF}`;x.fillStyle='rgba(255,255,255,.93)';sl.forEach((l,i)=>x.fillText(l,ax,y+i*ss*1.35));y+=sh;
+ if(b.cta){y+=gap;rr(px(cw),y,cw,ch,'#fff');x.fillStyle='#111';x.font=`700 ${cs}px ${FF}`;x.textAlign='left';x.fillText(b.cta,px(cw)+45*u,y+(ch-cs)/2*.9)}
+ if(ft){x.fillStyle='#fff';x.font=`500 ${fs}px ${FF}`;x.textAlign=ctr?'center':'left';x.fillText(ft,ax,H-pad-fs)}
+}
+async function run(fb){
+ if(!$('key').value.trim()){st('Add your Gemini API key in Setup first.',1);$('setup').open=true;return}
+ if(!$('subj').value.trim()){st('Type a subject first.',1);return}
+ ['go','again','fix','dl','cap','vid'].forEach(i=>$(i).disabled=true);
+ try{st($('rs').checked?'Researching trends and planning the ad…':'Planning the ad…');brief=await plan(fb);
+  st('Photo editor is creating the artwork…');last=await art(brief);
+  st('Building the 4K file…');await draw(last,brief);
+  st('Done. Download, fine-tune with the sliders, or ask for a change.');
+  $('brief').textContent=`Headline: ${brief.headline}\nOffer: ${brief.offer||'-'}\n\nCaption:\n${brief.caption}\n${(brief.hashtags||[]).map(h=>'#'+h.replace(/^#/,'')).join(' ')}`;
+  ['dl','cap','fix','vid'].forEach(i=>$(i).disabled=false)
+ }catch(e){st((/quota|limit|exhaust|429/i.test(e.message)?'Free quota reached for this model. Wait a minute, turn off Research, or change the model name in Setup. ':'')+e.message,1)}
+ $('go').disabled=$('again').disabled=false;
+}
+$('go').onclick=()=>run();$('again').onclick=()=>run('Create a clearly different concept and visual style.');
+$('fix').onclick=()=>{if($('fb').value.trim())run($('fb').value.trim())};
+['br','ct','sa','hz','fx','lit','lpos','ppos'].forEach(i=>$(i).addEventListener('input',()=>{if(last&&brief)draw(last,brief)}));
+$('dl').onclick=()=>$('cv').toBlob(b=>dlBlob(b,($('subj').value||'ad').replace(/\W+/g,'-')+'-4k.png'),'image/png');
+$('cap').onclick=async()=>{try{await navigator.clipboard.writeText($('brief').textContent.split('Caption:\n')[1]);st('Caption copied.')}catch(e){st('Select and copy the caption manually.',1)}};
+$('vid').onclick=()=>{const c=$('cv'),s=1080/Math.max(c.width,c.height),w=c.width*s|0,h=c.height*s|0,a=mk(w,h),x=a.getContext('2d'),ch=[],rec=new MediaRecorder(a.captureStream(30),{mimeType:'video/webm'});
+ rec.ondataavailable=e=>ch.push(e.data);rec.onstop=()=>{dlBlob(new Blob(ch,{type:'video/webm'}),'ad-animated.webm');st('Video saved.')};rec.start();st('Recording 5 second video…');const t0=performance.now();
+ (function f(){const t=(performance.now()-t0)/5000;if(t>1){rec.stop();return}const z=1+.05*t;x.drawImage(c,-(z-1)*w/2,-(z-1)*h/2,w*z,h*z);const p=-.3+1.6*t,g=x.createLinearGradient(w*(p-.15),0,w*(p+.15),h*.3);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.28)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h);requestAnimationFrame(f)})()};
+</script></body></html>
