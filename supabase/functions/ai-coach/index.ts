@@ -56,11 +56,12 @@ async function geminiModels(key: string): Promise<string[]> {
       if (found.length) {
         // Only real, listed models; put the preferred one first when it exists.
         const ordered = found.includes(preferred) ? [preferred, ...found.filter((m) => m !== preferred)] : found;
-        return ordered.slice(0, MAX_MODELS_PER_ENGINE);
+        if (!ordered.includes('gemini-2.5-flash')) ordered.push('gemini-2.5-flash');
+        return ordered.slice(0, Math.max(MAX_MODELS_PER_ENGINE, 3));
       }
     }
   } catch { /* use preferred */ }
-  return [preferred];
+  return [preferred, 'gemini-2.5-flash'];
 }
 async function groqModels(key: string): Promise<string[]> {
   try {

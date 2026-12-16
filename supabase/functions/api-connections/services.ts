@@ -53,15 +53,18 @@ export function cleanValue(field: Field, raw: unknown): string {
 }
 
 const cmpVer = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0) - (y[i] ?? 0); if (d) return d; } return 0; };
-/** Newest plain "gemini-N-flash" model that can chat, so the test never depends on a retired model name. */
-export function pickGeminiModel(models: { name?: string; supportedGenerationMethods?: string[] }[]): string | null {
-  let best: { v: string; name: string } | null = null;
+/** Plain "gemini-N-flash" chat models, newest first, so the test never depends on one model being up or retired. */
+export function rankGeminiModels(models: { name?: string; supportedGenerationMethods?: string[] }[]): string[] {
+  const found: { v: string; name: string }[] = [];
   for (const m of models) {
     const mm = /^models\/gemini-(\d+(?:\.\d+)?)-flash$/.exec(m.name ?? '');
     if (!mm || !(m.supportedGenerationMethods ?? []).includes('generateContent')) continue;
-    if (!best || cmpVer(mm[1], best.v) > 0) best = { v: mm[1], name: m.name! };
+    found.push({ v: mm[1], name: m.name! });
   }
-  return best ? best.name : null;
+  return found.sort((a, b) => cmpVer(b.v, a.v)).map(x => x.name);
+}
+export function pickGeminiModel(models: { name?: string; supportedGenerationMethods?: string[] }[]): string | null {
+  return rankGeminiModels(models)[0] ?? null;
 }
 export function pickGroqModel(models: { id?: string }[]): string | null {
   const ids = models.map(m => m.id ?? '').filter(id => id && !/(whisper|guard|orpheus|tts|allam|embed)/i.test(id));
@@ -85,13 +88,21 @@ async function testGemini(v: Record<string, string>, f: FetchFn): Promise<Outcom
   if (l.status === 400 || l.status === 401 || l.status === 403) return fail('Google rejected this key. Create a new one in Google AI Studio.');
   if (l.status === 429) return pass('Key accepted by Google.', 'Over its free limit right now. It recovers by itself.');
   if (l.status !== 200) return fail(`Google answered with an error (${l.status}). Try again in a minute.`);
-  const model = pickGeminiModel(l.j?.models ?? []);
-  if (!model) return pass('Key accepted by Google.', 'No chat model was listed for this key.');
-  const g = await call(f, `${B}/${model}:generateContent`, { method: 'POST', headers: { ...h, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ready' }] }], generationConfig: { maxOutputTokens: 32 } }) });
-  if (g.status === 200) return pass(`Working. It answered a real question using ${model.replace('models/', '')}.`);
-  if (g.status === 429) return pass('Key accepted by Google.', 'Over its free limit right now. It recovers by itself.');
-  return fail(`The key is accepted but ${model.replace('models/', '')} did not answer (${g.status}).`);
+  const ranked = rankGeminiModels(l.j?.models ?? []);
+  // Always keep stable fallbacks at the end: a brand-new model can be busy (503) while older ones answer fine.
+  const candidates = Array.from(new Set([...ranked.slice(0, 3), 'models/gemini-2.5-flash', 'models/gemini-flash-latest'])).slice(0, 5);
+  if (!ranked.length) return pass('Key accepted by Google.', 'No chat model was listed for this key.');
+  let lastStatus = 0, lastModel = '';
+  for (const model of candidates) {
+    const g = await call(f, `${B}/${model}:generateContent`, { method: 'POST', headers: { ...h, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ready' }] }], generationConfig: { maxOutputTokens: 32 } }) }).catch(() => ({ status: 0, j: null, t: '' }));
+    if (g.status === 200) return pass(`Working. It answered a real question using ${model.replace('models/', '')}.`);
+    if (g.status === 429) return pass('Key accepted by Google.', 'Over its free limit right now. It recovers by itself.');
+    lastStatus = g.status; lastModel = model;
+    if (g.status === 400 || g.status === 401 || g.status === 403) break; // key problem, other models will not help
+    // 404 / 5xx / timeout: this model is missing or busy, try the next one
+  }
+  return fail(`The key is accepted but no Gemini model answered (last: ${lastModel.replace('models/', '')}, ${lastStatus}). Try again in a minute.`);
 }
 
 async function testGroq(v: Record<string, string>, f: FetchFn): Promise<Outcome> {

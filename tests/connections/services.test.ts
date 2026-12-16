@@ -48,6 +48,22 @@ test('Gemini: a good key is proven by a real answer from the newest model', asyn
   assert.equal(o.ok, true); assert.match(o.message, /gemini-3\.8-flash/); assert.ok(calls.some(c => c.includes('gemini-3.8-flash:generateContent')));
 });
 
+test('Gemini: a busy newest model (503) falls through to the next model instead of failing the key', async () => {
+  const { f, calls } = fake([
+    [/\/models\?pageSize/, () => res(200, { models: [{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] }] })],
+    [/gemini-3\.8-flash:generateContent/, () => res(503, { error: { message: 'overloaded' } })],
+    [/gemini-2\.5-flash:generateContent/, () => res(200, { candidates: [] })],
+  ]);
+  const o = await runTest('gemini', { cfg_GEMINI_API_KEY: KEY }, f);
+  assert.equal(o.ok, true); assert.match(o.message, /gemini-2\.5-flash/);
+  assert.ok(calls.some(c => c.includes('gemini-3.8-flash:generateContent')));
+  const allDown = await runTest('gemini', { cfg_GEMINI_API_KEY: KEY }, fake([
+    [/\/models\?pageSize/, () => res(200, { models: [{ name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] }] })],
+    [/generateContent/, () => res(503)],
+  ]).f);
+  assert.equal(allDown.ok, false); assert.ok(!allDown.message.includes(KEY));
+});
+
 test('Gemini: rejected key fails, quota exceeded passes with a warning, and no message contains the key', async () => {
   const bad = await runTest('gemini', { cfg_GEMINI_API_KEY: KEY }, fake([[/./, () => res(400, { error: { message: `API key ${KEY} not valid` } })]]).f);
   assert.equal(bad.ok, false); assert.ok(!bad.message.includes(KEY));

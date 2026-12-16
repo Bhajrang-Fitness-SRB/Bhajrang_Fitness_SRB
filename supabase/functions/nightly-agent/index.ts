@@ -34,10 +34,10 @@ async function geminiModels(key: string): Promise<string[]> {
         .filter((m: { supportedGenerationMethods?: string[]; name?: string }) => m.supportedGenerationMethods?.includes('generateContent') && /flash/i.test(m.name ?? '') && !/(image|tts|live|audio|thinking|lite|embed)/i.test(m.name ?? ''))
         .map((m: { name: string }) => m.name.replace('models/', ''))
         .sort().reverse();
-      return Array.from(new Set([...preferred, ...found])).slice(0, 4);
+      return Array.from(new Set([...preferred, ...found, 'gemini-2.5-flash'])).slice(0, 5);
     }
   } catch { /* use preferred */ }
-  return preferred;
+  return [...preferred, 'gemini-2.5-flash'];
 }
 async function groqModels(key: string): Promise<string[]> {
   try {
