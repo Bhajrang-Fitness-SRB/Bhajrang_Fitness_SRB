@@ -10,6 +10,7 @@ import { isValidVpa } from './lib/upi';
 import { FaceAdmin } from './components/FaceAdmin';
 import { Avatar, MemberFaceScan, FaceScanRequestsDesk } from './components/MemberFace';
 import { AgentDesk } from './components/AgentDesk';
+import { downloadInvoicePdf, invoiceStatus, sendInvoice, type InvoiceResult } from './lib/invoice';
 const MemberRewards = lazy(() => import('./components/MemberRewards').then(m => ({ default: m.MemberRewards })));
 const ReferralDesk = lazy(() => import('./components/ReferralDesk').then(m => ({ default: m.ReferralDesk })));
 const RetentionDesk = lazy(() => import('./components/RetentionDesk').then(m => ({ default: m.RetentionDesk })));
@@ -171,7 +172,7 @@ function Admin({ passcode, onLock, notify }: { passcode: string; onLock: () => v
    }
    setPending(p=>p.filter(x=>x.id!==id));
    const ai=approvedData as {member_id:string;passcode:string}|null; if(ai)setApprovedInfo({name:item.name||'Warrior',whatsapp:item.whatsapp||item.mobile,member_id:ai.member_id,passcode:ai.passcode});
-   notify(`${item.name||'Warrior'} approved and vault created.`);pingTelegram(`✅ Approved: ${item.name||'Warrior'} — application #${id}.`);sendCloudEmail(item.email||'',item.name||'Warrior','Welcome to Bhajrang Fitness!',`Hi ${item.name||'there'},\n\nYour membership at Bhajrang Fitness has been approved. Log in at the Warrior app with your ID and passcode (sent separately) to see your gate pass, membership status, and more.\n\nSee you at the gym!\nTeam Bhajrang Fitness`);void load();return true
+   notify(`${item.name||'Warrior'} approved and vault created.`);pingTelegram(`✅ Approved: ${item.name||'Warrior'} — application #${id}.`);if(ai){void sendInvoice({passcode,kind:'registration',memberId:ai.member_id,memberPasscode:ai.passcode,email:item.email||undefined}).then(res=>{notify(`${item.name||'Warrior'}: ${invoiceStatus(res,item.name||'the member')}`);if(!res.ok&&item.email)sendCloudEmail(item.email,item.name||'Warrior','Welcome to Bhajrang Fitness!',`Hi ${item.name||'there'},\n\nYour membership at Bhajrang Fitness has been approved. Log in at the Warrior app with your ID and passcode (sent separately) to see your gate pass, membership status, and more.\n\nSee you at the gym!\nTeam Bhajrang Fitness`)})}void load();return true
  };
  return <><Header/>{approvedInfo&&<ApprovalResultCard info={approvedInfo} notify={notify} onClose={()=>setApprovedInfo(null)}/>}<button className="mobile-menu-btn" onClick={()=>setNavOpen(true)}><Menu size={18}/> Menu</button><div className="shell">{navOpen&&<div className="nav-backdrop" onClick={()=>setNavOpen(false)}/>}<aside className={navOpen?'sidebar open':'sidebar'}><button className="close mobile-close" onClick={()=>setNavOpen(false)}><X/></button><div className="side-label">Reception desk</div><nav className="nav">{([['overview','Overview',LayoutDashboard],['attendance','Manual Attendance',UserCheck],['join','New Member / Join',UserPlus],['approvals','Approvals',Bell],['members','Warriors',Users],['memberpass','Member Passcodes',KeyRound],['retention','Renewals & Churn',TrendingUp],['referrals','Referrals',Users],['gymqr','Gym QR',QrCode],['reminders','Due & Birthday Reminders',Bell],['notices','Notices & Freeze',Bell],['billing','Billing',CreditCard],['expenses','Expenses',Wallet],['inventory','Store Inventory',Dumbbell],['leads','Leads & Recovery',Search],['workouts','Workout Hub',Dumbbell],['rules','Rule Book',FileText],['fines','Fines & Punishments',ShieldAlert],['diary','Diary',FileText],['flyers','Flyer Studio',Sparkles],['ai','Omni AI Hub',Sparkles]] as const).map(([key,label,Icon])=><button key={key} className={tab===key?'active':''} onClick={()=>selectTab(key)}><Icon size={16}/>{label}{key==='approvals'&&pending.length>0&&<span className="pill red" style={{marginLeft:'auto',padding:'3px 6px'}}>{pending.length}</span>}</button>)}</nav><div style={{marginTop:24,padding:'0 14px',display:'flex',flexDirection:'column',gap:8}}><a href="/villain" className="button ghost" style={{width:'100%',justifyContent:'center',fontSize:11}}><Skull size={13}/> Owner vault</a><button onClick={onLock} className="button ghost" style={{width:'100%',justifyContent:'center',fontSize:11}}><Lock size={13}/> Lock desk</button></div><div style={{marginTop:16,padding:'0 14px',color:'#607083',fontSize:11,lineHeight:1.6}}>Live sync active<br/><span style={{color:'#36d8d3'}}>Polling every 10 seconds</span></div><img src="/brand/team-badge.png" alt="RB Warriors" className="team-badge-mini" /></aside><main className="content">{tab==='overview'&&<Overview loading={loading} members={members} pending={pending} active={active} present={present} dueCount={dueCount} renewalsSoon={renewalsSoon} birthdaysSoon={birthdaysSoon} onApprovals={()=>selectTab('approvals')} onRefresh={load}/>} {tab==='attendance'&&<ManualAttendance members={members} attendance={attendance} notify={notify} onRefresh={load}/>} {tab==='join'&&<JoinMember passcode={passcode} notify={notify} onRefresh={load}/>} {tab==='approvals'&&<Approvals pending={pending} members={members} passcode={passcode} notify={notify} onChanged={()=>void load()} onApprove={finalizeApproval} approvingIds={approvingIds}/>} {tab==='members'&&<Members members={members} passcode={passcode} onRefresh={load} notify={notify}/>} {tab==='memberpass'&&<MemberVaultAccess members={members} passcode={passcode} notify={notify}/>} {tab==='retention'&&<Suspense fallback={<div className="card empty">Loading…</div>}><RetentionDesk passcode={passcode} notify={notify}/></Suspense>} {tab==='referrals'&&<Suspense fallback={<div className="card empty">Loading…</div>}><ReferralDesk passcode={passcode} notify={notify}/></Suspense>} {tab==='gymqr'&&<Suspense fallback={<div className="card empty">Loading…</div>}><GymQr passcode={passcode} notify={notify}/></Suspense>} {tab==='reminders'&&<Reminders members={members} billing={billing} notify={notify}/>} {tab==='notices'&&<NoticesDesk notify={notify}/>} {tab==='billing'&&<BillingView billing={billing} members={members} onRefresh={load} passcode={passcode} notify={notify}/>} {tab==='expenses'&&<Expenses expenses={expenses} onAdd={()=>setShowExpense(true)} onRefresh={load}/>} {tab==='inventory'&&<StoreInventory notify={notify}/>} {tab==='leads'&&<Leads passcode={passcode} notify={notify}/>} {tab==='rules'&&<RuleBookView/>}{tab==='fines'&&<FinesDesk passcode={passcode} members={members} isOwner={false} notify={notify}/>}{tab==='workouts'&&<WorkoutHubShared passcode={passcode} allowedTiers={['basic']} members={members} notify={notify}/>} {tab==='diary'&&<Diary notify={notify}/>} {tab==='flyers'&&<FlyerStudio notify={notify}/>} {tab==='ai'&&<AIHub members={members} notify={notify}/>}</main></div>{showExpense&&<MoneyExpenseModal passcode={passcode} notify={notify} onClose={()=>setShowExpense(false)} onSaved={()=>{setShowExpense(false);notify('Expense logged.');void load()}}/>}</>;
 }
@@ -978,12 +979,18 @@ function enablePushForMember(memberId: string) {
 
 function JoinMember({ passcode, notify, onRefresh }: { passcode: string; notify: (m: string) => void; onRefresh: () => void }) {
   const { packages, loading: packagesLoading } = usePackages();
-  const [form, setForm] = useState({ name: '', phone: '', dob: '', gender: 'Male', package: '', amount: '', months: '1' });
+  const [form, setForm] = useState({ name: '', phone: '', email: '', dob: '', gender: 'Male', package: '', amount: '', months: '1' });
   const [saving, setSaving] = useState(false);
-  const [created, setCreated] = useState<{ memberId: string; passcode: string } | null>(null);
+  const [created, setCreated] = useState<{ memberId: string; passcode: string; name: string; email: string } | null>(null);
+  const [invoiceMsg, setInvoiceMsg] = useState(''); const [invoiceRes, setInvoiceRes] = useState<InvoiceResult | null>(null); const [invoiceBusy, setInvoiceBusy] = useState(false);
   useEffect(() => { if (!form.package && packages.length) { const p = packages[0]; setForm(f => ({ ...f, package: p.name, amount: String(p.price), months: String(p.duration_months) })); } }, [packages, form.package]);
   const update = (key: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(f => ({ ...f, [key]: e.target.value }));
   const pickPackage = (name: string) => { const p = packages.find(x => x.name === name); setForm(f => ({ ...f, package: name, amount: p ? String(p.price) : f.amount, months: p ? String(p.duration_months) : f.months })); };
+  const deliverInvoice = async (memberId: string, memberPasscode: string | undefined, email: string) => {
+    setInvoiceBusy(true);
+    const res = await sendInvoice({ passcode, kind: 'registration', memberId, memberPasscode, email: email || undefined });
+    setInvoiceBusy(false); setInvoiceRes(res); setInvoiceMsg(invoiceStatus(res));
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setSaving(true);
     const { data, error } = await supabase.rpc('walkin_join_member', {
@@ -994,8 +1001,9 @@ function JoinMember({ passcode, notify, onRefresh }: { passcode: string; notify:
     if (error || !data) { notify(error?.message || 'Could not create member. Check the phone number.'); return; }
     const memberId = (data as { member_id: string; passcode: string }).member_id;
     const memberPasscode = (data as { member_id: string; passcode: string }).passcode;
-    setCreated({ memberId, passcode: memberPasscode }); notify(`${form.name} joined RBF.`); pingTelegram(`🆕 New member joined: ${form.name} (${memberId}) — ${form.package} package.`); onRefresh();
-    const p0 = packages[0]; setForm({ name: '', phone: '', dob: '', gender: 'Male', package: p0?.name || '', amount: p0 ? String(p0.price) : '', months: p0 ? String(p0.duration_months) : '1' });
+    setCreated({ memberId, passcode: memberPasscode, name: form.name, email: form.email.trim() }); notify(`${form.name} joined RBF.`);
+    setInvoiceRes(null); setInvoiceMsg('Sending invoice…'); void deliverInvoice(memberId, memberPasscode, form.email.trim()); pingTelegram(`🆕 New member joined: ${form.name} (${memberId}) — ${form.package} package.`); onRefresh();
+    const p0 = packages[0]; setForm({ name: '', phone: '', email: '', dob: '', gender: 'Male', package: p0?.name || '', amount: p0 ? String(p0.price) : '', months: p0 ? String(p0.duration_months) : '1' });
   };
   return <><div className="page-head"><div><p className="eyebrow">Reception</p><h1 className="title">New Member / Walk-in Join</h1><p className="sub">For someone joining in person right now — creates their Warrior ID and vault instantly.</p></div></div>
     <div className="grid layout-2">
@@ -1003,6 +1011,7 @@ function JoinMember({ passcode, notify, onRefresh }: { passcode: string; notify:
         <form onSubmit={submit} className="form-grid">
           <div className="field"><label>Full name</label><input required value={form.name} onChange={update('name')} /></div>
           <div className="field"><label>Phone</label><input required value={form.phone} onChange={update('phone')} /></div>
+          <div className="field"><label>Email <span className="muted" style={{fontSize:11}}>(for the invoice PDF)</span></label><input type="email" inputMode="email" autoComplete="off" value={form.email} onChange={update('email')} placeholder="optional" /></div>
           <div className="field"><label>Date of birth</label><input type="date" value={form.dob} onChange={update('dob')} /></div>
           <div className="field"><label>Gender</label><select value={form.gender} onChange={update('gender')}><option>Male</option><option>Female</option><option>Other</option></select></div>
           <div className="field"><label>Package</label><PackagePicker packages={packages} value={form.package} onChange={pickPackage} disabled={packagesLoading} /></div>
@@ -1011,7 +1020,14 @@ function JoinMember({ passcode, notify, onRefresh }: { passcode: string; notify:
           <button className="button primary full" disabled={saving||!form.package} style={{gridColumn:'1 / -1'}}><UserPlus size={15}/> {saving?'Creating vault...':'Join & create Warrior ID'}</button>
         </form>
       </div>
-      <div className="card">{created ? <><div className="card-title">Welcome kit <span>Give this to the member</span></div><div style={{textAlign:'center',padding:'20px 0'}}><QRCodeSVG value={created.memberId} size={160}/></div><div style={{display:'flex',justifyContent:'space-between',fontSize:14,marginTop:10}}><span className="muted">Warrior ID</span><b>{created.memberId}</b></div><div style={{display:'flex',justifyContent:'space-between',fontSize:14,marginTop:6}}><span className="muted">Passcode</span><b>{created.passcode}</b></div><p className="sub" style={{marginTop:16}}>They can log in at <code>/warrior</code> with these details.</p></> : <div className="empty"><UserPlus size={24} style={{marginBottom:10}}/><br/>New member's ID and QR pass will appear here after joining.</div>}</div>
+      <div className="card">{created ? <><div className="card-title">Welcome kit <span>Give this to the member</span></div><div style={{textAlign:'center',padding:'20px 0'}}><QRCodeSVG value={created.memberId} size={160}/></div><div style={{display:'flex',justifyContent:'space-between',fontSize:14,marginTop:10}}><span className="muted">Warrior ID</span><b>{created.memberId}</b></div><div style={{display:'flex',justifyContent:'space-between',fontSize:14,marginTop:6}}><span className="muted">Passcode</span><b>{created.passcode}</b></div><p className="sub" style={{marginTop:16}}>They can log in at <code>/warrior</code> with these details.</p>
+        <div style={{marginTop:14,padding:12,border:'1px solid var(--line)',borderRadius:10,fontSize:13}}>
+          <div className="muted" style={{fontSize:11,textTransform:'uppercase',letterSpacing:1,marginBottom:6}}>Invoice PDF</div>
+          <div>{invoiceMsg}</div>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+            <button type="button" className="button ghost" disabled={invoiceBusy||!invoiceRes?.pdf_base64} onClick={()=>invoiceRes&&downloadInvoicePdf(invoiceRes)}>Download PDF</button>
+            <button type="button" className="button ghost" disabled={invoiceBusy} onClick={()=>{ const e=window.prompt('Email address to send the invoice to', created.email||''); if(e===null) return; setInvoiceMsg('Sending invoice…'); void deliverInvoice(created.memberId, created.passcode, e.trim()); }}>{invoiceBusy?'Sending…':'Send / resend by email'}</button>
+          </div></div></> : <div className="empty"><UserPlus size={24} style={{marginBottom:10}}/><br/>New member's ID and QR pass will appear here after joining.</div>}</div>
     </div>
   </>;
 }

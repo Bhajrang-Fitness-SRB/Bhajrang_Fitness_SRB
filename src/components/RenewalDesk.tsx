@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PackagePicker, defaultRenewal } from './PackagePicker';
 import { Check, X } from 'lucide-react';
 import { supabase, type Billing, type Member, type Package } from '../lib/supabase';
+import { invoiceStatus, sendInvoice } from '../lib/invoice';
 
 /** Today's date in India (the gym's clock), as YYYY-MM-DD. */
 export const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -70,8 +71,11 @@ export function RenewMembershipModal({ passcode, members, billing, packages, mem
       });
       setSaving(false);
       if (error) { notify(error.message || 'Could not renew.'); return; }
-      const r = data as { start: string; end: string; package: string };
+      const r = data as { start: string; end: string; package: string; billing_id?: number };
       notify(`${member?.name || mid} renewed: ${r.package}, ${fmtDay(r.start)} → ${fmtDay(r.end)}.`);
+      // Email the renewal invoice (PDF) with a motivational greeting. Runs in the background; the renewal itself is already saved.
+      void sendInvoice({ passcode, kind: 'renewal', memberId: mid, billingId: r.billing_id, email: member?.email || undefined })
+        .then(res => notify(`${member?.name || mid}: ${invoiceStatus(res, member?.name || mid)}`));
     } else {
       const { error } = await supabase.rpc('admin_create_invoice', { p_passcode: passcode, p_member_id: mid, p_package_name: otherName, p_amount: amt, p_discount: disc, p_paid: paidNow, p_method: method });
       setSaving(false);
