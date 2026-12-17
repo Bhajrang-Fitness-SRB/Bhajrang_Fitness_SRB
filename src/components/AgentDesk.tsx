@@ -71,7 +71,7 @@ function ConnectionsCheck({ passcode, notify }: { passcode: string; notify: (m: 
       <button className="button ghost" style={{ padding: '4px 10px' }} disabled={!!busy} onClick={() => void check()}>{busy === 'status' ? 'Checking…' : 'Check now'}</button></div>
     <div className="field" style={{ maxWidth: 260 }}><label>Send tests to member ID</label><input value={memberId} onChange={e => setMemberId(e.target.value)} /></div>
     {row('WhatsApp', status?.whatsapp, 'whatsapp', 'Sends Meta’s “hello_world” template to the member’s WhatsApp number.')}
-    {row('Email', status?.email, 'email', status ? (status.email_custom_sender ? 'Custom sender set.' : 'Using Resend’s test sender: it can only email your own Resend login address.') : undefined)}
+    {row('Email', status?.email, 'email', status ? (status.email_custom_sender ? 'Custom sender set.' : 'Using Resend’s test sender: it can only email your own Resend login address. Save a Gmail login in API & Connections to email anyone for free.') : undefined)}
     {row('Push notification', status?.push, 'push', 'Reaches a member only after they open the Warrior app and allow notifications.')}
     {row('Telegram alerts', status?.telegram, 'telegram')}
     {row('AI coach (Gemini / Groq)', status?.ai_coach, 'ai', status ? `Gemini key: ${status.gemini ? 'yes' : 'no'} · Groq key: ${status.groq ? 'yes' : 'no'}` : undefined)}

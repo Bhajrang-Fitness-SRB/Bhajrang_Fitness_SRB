@@ -1,6 +1,7 @@
-// send-email — sends email through Resend. Admin passcode required.
-// Secrets: RESEND_API_KEY, RESEND_FROM_EMAIL (e.g. "My Gym <hello@yourdomain.com>")
-// Reports "not configured" until RESEND_API_KEY is set.
+// send-email: sends email. Admin passcode required.
+// Uses Gmail (free, no domain) when saved in API & Connections, otherwise Resend (RESEND_API_KEY, RESEND_FROM_EMAIL).
+// Reports "not configured" until one of them is set.
+import { emailReady, sendMail } from '../_shared/mailer.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -43,21 +44,12 @@ Deno.serve(async (req: Request) => {
     const { to, toName, subject, text, passcode } = await req.json();
     if (!(await isAdmin(passcode))) return json({ ok: false, reason: "Unauthorized: admin passcode required." }, 401);
 
-    const apiKey = (await cfg("RESEND_API_KEY"));
-    const fromEmail = (await cfg("RESEND_FROM_EMAIL")) || "Bhajrang Fitness <onboarding@resend.dev>";
-    if (!apiKey) return json({ configured: false, reason: "RESEND_API_KEY not set" });
+    if (!(await emailReady(cfg))) return json({ configured: false, reason: "No email service is set up (add Gmail or Resend in API & Connections)" });
     if (!to || !subject || !text) return json({ ok: false, reason: "Missing to/subject/text" }, 400);
 
-    const resp = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: fromEmail, to: [toName ? `${toName} <${to}>` : to], subject, text }),
-    });
-    if (!resp.ok) {
-      const errText = await resp.text();
-      return json({ ok: false, reason: errText.slice(0, 300) });
-    }
-    return json({ ok: true });
+    const out = await sendMail(cfg, { to: String(to), toName: toName ? String(toName) : undefined, subject: String(subject), text: String(text) });
+    if (!out.ok) return json({ ok: false, reason: out.reason });
+    return json({ ok: true, via: out.via });
   } catch (e) {
     return json({ ok: false, reason: String(e) });
   }

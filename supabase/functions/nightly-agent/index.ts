@@ -83,10 +83,10 @@ Deno.serve(async (req) => {
   // Integration status (presence of secrets only — never their values).
   if (body.action === 'status') {
     const has = async (k: string) => !!(await cfg(k));
-    const [wt, wp, rk, rf, ok, oa, tb, tc, gm, gq, an] = await Promise.all(['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'ONESIGNAL_API_KEY', 'ONESIGNAL_APP_ID', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY'].map(has));
+    const [wt, wp, rk, rf, ok, oa, tb, tc, gm, gq, an, gu, gp] = await Promise.all(['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'ONESIGNAL_API_KEY', 'ONESIGNAL_APP_ID', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'GMAIL_USER', 'GMAIL_APP_PASSWORD'].map(has));
     return json({
       whatsapp: wt && wp,
-      email: rk, email_custom_sender: rf,
+      email: rk || (gu && gp), email_custom_sender: rf || (gu && gp),
       push: ok && oa,
       telegram: tb && tc,
       ai_coach: gm || gq, gemini: gm, groq: gq,

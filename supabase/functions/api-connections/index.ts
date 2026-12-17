@@ -6,7 +6,8 @@
 //  test_all  re-test every saved service
 //  remove    delete a service's keys permanently
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { SERVICES, cleanValue, missingRequired, runTest, scrub, serviceById, type Outcome, type Service } from './services.ts';
+import { smtpCheckLogin } from '../_shared/smtp.ts';
+import { SERVICES, cleanValue, missingRequired, runTest, scrub, serviceById, type Ctx, type Outcome, type Service } from './services.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -27,9 +28,10 @@ async function storedValues(svc: Service): Promise<Record<string, string>> {
   await Promise.all(svc.fields.map(async f => { const v = await getSecret(f.name); if (v) out[f.name] = v; }));
   return out;
 }
-async function ctx(): Promise<{ repo?: string }> {
+async function ctx(): Promise<Ctx> {
   const { data } = await sb.from('agent_hub_settings').select('value').eq('key', 'github_repo').maybeSingle();
-  return data?.value ? { repo: String(data.value) } : {};
+  const smtpLogin = (user: string, pass: string) => smtpCheckLogin({ user, pass });
+  return data?.value ? { repo: String(data.value), smtpLogin } : { smtpLogin };
 }
 async function record(service: string, o: Outcome) {
   await sb.from('api_connection_status').upsert({ service, ok: o.ok, warn: o.warn ?? null, message: o.message, checked_at: new Date().toISOString() });

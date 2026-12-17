@@ -9,7 +9,7 @@ export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 export type Field = { name: string; label: string; secret: boolean; optional?: boolean; hint?: string };
 export type Service = { id: string; label: string; purpose: string; signup?: string; fields: Field[] };
 export type Outcome = { ok: boolean; warn?: string; message: string };
-export type Ctx = { repo?: string };
+export type Ctx = { repo?: string; smtpLogin?: (user: string, pass: string) => Promise<{ ok: boolean; code?: number; error?: string }> };
 
 // Vault names: new keys use cfg_<ENV NAME> (what the edge functions read first); Hub keys keep their existing hub_* names.
 export const SERVICES: Service[] = [
@@ -23,6 +23,8 @@ export const SERVICES: Service[] = [
     fields: [{ name: 'cfg_WHATSAPP_TOKEN', label: 'Access token', secret: true }, { name: 'cfg_WHATSAPP_PHONE_NUMBER_ID', label: 'Phone number ID', secret: false }] },
   { id: 'telegram', label: 'Telegram alerts', purpose: 'Tells you when an agent needs approval.', signup: 'https://t.me/BotFather',
     fields: [{ name: 'cfg_TELEGRAM_BOT_TOKEN', label: 'Bot token', secret: true }, { name: 'cfg_TELEGRAM_CHAT_ID', label: 'Chat ID', secret: false, optional: true, hint: 'Send /start to your bot first, then add your chat ID.' }] },
+  { id: 'gmail', label: 'Email (Gmail, free)', purpose: 'Sends invoices and emails to members from your own Gmail. No domain needed. Used before Resend when saved.', signup: 'https://myaccount.google.com/apppasswords',
+    fields: [{ name: 'cfg_GMAIL_USER', label: 'Gmail address', secret: false, hint: 'The Gmail account that will send the emails.' }, { name: 'cfg_GMAIL_APP_PASSWORD', label: 'App Password', secret: true, hint: '16 letters from Google App Passwords. Turn on 2-Step Verification first. Spaces are fine.' }] },
   { id: 'email', label: 'Email (Resend)', purpose: 'Sends emails to members.', signup: 'https://resend.com/api-keys',
     fields: [{ name: 'cfg_RESEND_API_KEY', label: 'API key', secret: true }, { name: 'cfg_RESEND_FROM_EMAIL', label: 'From address', secret: false, optional: true, hint: 'Like: Bhajrang Fitness <hello@yourdomain.com>' }] },
   { id: 'push', label: 'Push notifications (OneSignal)', purpose: 'Sends phone notifications to members.', signup: 'https://onesignal.com',
@@ -159,6 +161,17 @@ async function testEmail(v: Record<string, string>, f: FetchFn): Promise<Outcome
   return fail(`Resend answered with an error (${r.status}).`);
 }
 
+async function testGmail(v: Record<string, string>, _f: FetchFn, ctx: Ctx): Promise<Outcome> {
+  const user = v.cfg_GMAIL_USER.toLowerCase(); const appPass = v.cfg_GMAIL_APP_PASSWORD;
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(user)) return fail('The Gmail address does not look right. Example: yourgym@gmail.com');
+  if (!/^[a-z]{16}$/i.test(appPass)) return fail('An App Password is exactly 16 letters. Create one at myaccount.google.com/apppasswords (not your normal Gmail password).');
+  if (!ctx.smtpLogin) return fail('The Gmail login test is not available right now.');
+  const r = await ctx.smtpLogin(user, appPass);
+  if (r.ok) return pass(`Working. Gmail accepted the login for ${user}.`, /@(gmail|googlemail)\.com$/.test(user) ? undefined : 'This is not a gmail.com address. It works only if it is a Google account.');
+  if (r.code === 535) return fail('Gmail rejected this login. Check the address, use a 16-letter App Password (not your normal password) and make sure 2-Step Verification is on.');
+  return fail(`Gmail did not accept the connection${r.code ? ` (${r.code})` : ''}. ${r.error ?? ''}`.trim());
+}
+
 async function testPush(v: Record<string, string>, f: FetchFn): Promise<Outcome> {
   const app = v.cfg_ONESIGNAL_APP_ID;
   if (!/^[0-9a-f-]{36}$/i.test(app)) return fail('App ID should look like 8-4-4-4-12 letters and digits.');
@@ -208,7 +221,7 @@ async function testAstro(v: Record<string, string>, f: FetchFn): Promise<Outcome
 
 const TESTS: Record<string, (v: Record<string, string>, f: FetchFn, ctx: Ctx) => Promise<Outcome>> = {
   gemini: testGemini, groq: testGroq, anthropic: testAnthropic, whatsapp: testWhatsapp, telegram: testTelegram,
-  email: testEmail, push: testPush, github: testGithub, meta: testMeta, astro: testAstro,
+  gmail: testGmail, email: testEmail, push: testPush, github: testGithub, meta: testMeta, astro: testAstro,
 };
 
 /** Which required fields are still empty, by label. */

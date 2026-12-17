@@ -1,9 +1,10 @@
 // send-invoice: builds the member's invoice as a PDF and emails it (Resend) with a motivational greeting.
 //  - kind "registration": invoice + Warrior ID + passcode + website link + welcome greeting
 //  - kind "renewal":      invoice + renewal greeting (never includes the passcode)
-// Admin passcode required. Secrets: RESEND_API_KEY, RESEND_FROM_EMAIL (same as send-email).
+// Admin passcode required. Email goes out through Gmail (free, no domain) when saved, otherwise Resend (see _shared/mailer.ts).
 // Optional: GYM_NAME, GYM_PHONE, GYM_ADDRESS, SITE_URL (the public website; defaults to the address the desk is opened from).
 // The response always carries the PDF (pdf_base64) so the desk can offer a download even when no email is on file.
+import { sendMail } from '../_shared/mailer.ts';
 import { buildInvoiceEmail, buildInvoicePdf, invoiceNumber, pickGreeting, toBase64, type InvoiceData, type InvoiceLine } from '../_shared/invoice.ts';
 
 const corsHeaders = {
@@ -121,18 +122,12 @@ Deno.serve(async (req: Request) => {
     const base = { invoice_no: data.invoiceNo, filename, pdf_base64: toBase64(pdf) };
 
     if (!to) return json({ ok: true, emailed: false, reason: 'no_email', ...base });
-    const apiKey = await cfg('RESEND_API_KEY');
-    if (!apiKey) return json({ ok: true, emailed: false, reason: 'email_not_configured', ...base });
 
     const mail = buildInvoiceEmail(data);
-    const fromEmail = (await cfg('RESEND_FROM_EMAIL')) || 'Bhajrang Fitness <onboarding@resend.dev>';
-    const resp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: fromEmail, to: [memberName ? `${memberName.replace(/[<>",]/g, '')} <${to}>` : to], subject: mail.subject, text: mail.text, html: mail.html, attachments: [{ filename, content: base.pdf_base64 }] }),
-    });
-    if (!resp.ok) return json({ ok: true, emailed: false, reason: 'email_failed', detail: (await resp.text()).slice(0, 200), ...base });
-    return json({ ok: true, emailed: true, to, ...base });
+    const out = await sendMail(cfg, { to, toName: memberName, subject: mail.subject, text: mail.text, html: mail.html, attachments: [{ filename, contentBase64: base.pdf_base64, contentType: 'application/pdf' }] });
+    if (!out.configured) return json({ ok: true, emailed: false, reason: 'email_not_configured', ...base });
+    if (!out.ok) return json({ ok: true, emailed: false, reason: 'email_failed', detail: out.reason, ...base });
+    return json({ ok: true, emailed: true, to, via: out.via, ...base });
   } catch (e) {
     return json({ ok: false, reason: String(e) });
   }
