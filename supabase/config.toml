@@ -1,0 +1,39 @@
+# Edge function login-token settings, matching the live project (Bhajrang_Fitness_SRB).
+# Functions called by cron jobs or by Meta cannot send a Supabase login token, so they run with verify_jwt = false
+# and check their own secret, signature or owner passcode instead. Keep this file in step with the live project,
+# otherwise "supabase functions deploy" would switch the login-token check back on for them.
+project_id = "bhajrang-fitness"
+
+[functions.agent-hub]
+verify_jwt = true
+[functions.ai-coach]
+verify_jwt = true
+[functions.api-connections]
+verify_jwt = true
+[functions.ad-studio]
+verify_jwt = true
+[functions.notify-telegram]
+verify_jwt = true
+[functions.send-email]
+verify_jwt = true
+[functions.send-invoice]
+verify_jwt = true
+[functions.send-push]
+verify_jwt = true
+[functions.send-whatsapp]
+verify_jwt = true
+
+[functions.nightly-agent]
+verify_jwt = false
+[functions.money-agent]
+verify_jwt = false
+[functions.attendance-agent]
+verify_jwt = false
+[functions.receptionist-agent]
+verify_jwt = false
+[functions.social-agent]
+verify_jwt = false
+[functions.social-followups]
+verify_jwt = false
+[functions.social-reply]
+verify_jwt = false
